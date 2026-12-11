@@ -90,10 +90,16 @@ const groups: Group[] = [
           { label: "ผลงาน (หน้า)", href: "/ab-admin/website/portfolio" },
           { label: "รายการผลงาน", href: "/ab-admin/website/works" },
           { label: "บทความและข่าวสาร (หน้า)", href: "/ab-admin/website/news" },
-          { label: "รายการเนื้อหา", href: "/ab-admin/contents" },
-          { label: "จัดกลุ่มเนื้อหา", href: "/ab-admin/contents/categories" },
           { label: "ติดต่อเรา", href: "/ab-admin/website/contact" },
           { label: "ส่วนหัวและส่วนท้าย", href: "/ab-admin/website/layout" },
+        ],
+      },
+      {
+        label: "เนื้อหา",
+        icon: "doc",
+        children: [
+          { label: "รายการเนื้อหา", href: "/ab-admin/contents" },
+          { label: "จัดกลุ่มเนื้อหา", href: "/ab-admin/contents/categories" },
         ],
       },
     ],
