@@ -59,3 +59,27 @@ export async function PATCH(
   });
   return NextResponse.json(toOrder(updated));
 }
+
+// ลบคำสั่งซื้อ (รายการสินค้าและประวัติสถานะถูกลบตามด้วย onDelete: Cascade) — ย้อนกลับไม่ได้
+// ไม่คืนสต็อก: การสั่งซื้อ/ยกเลิกในระบบนี้ไม่ได้ตัดหรือคืนสต็อกสินค้า
+export async function DELETE(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const auth = await adminApi("orders", "delete");
+  if (auth.denied) return auth.denied;
+  const { id } = await params;
+  const orderId = Number(id);
+  if (!Number.isInteger(orderId)) return bad("ไม่พบคำสั่งซื้อ", 404);
+  const order = await prisma.order.findUnique({
+    where: { id: orderId },
+    select: { customerName: true, status: true, shippingFee: true, items: { select: { price: true, qty: true } } },
+  });
+  if (!order) return bad("ไม่พบคำสั่งซื้อ", 404);
+  const r = await prisma.order.deleteMany({ where: { id: orderId } });
+  if (r.count === 0) return bad("ไม่พบคำสั่งซื้อ", 404);
+  const total = order.items.reduce((a, i) => a + Number(i.price) * i.qty, 0) + Number(order.shippingFee);
+  await audit("order.delete", {
+    actor: actorOf(auth.admin),
+    target: String(orderId),
+    detail: { customer: order.customerName, status: order.status, total },
+  });
+  return NextResponse.json({ ok: true });
+}

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { adminFont as plex } from "@/components/admin/font";
+import OrderCreateDialog from "@/components/admin/OrderCreateDialog";
 import {
   CARRIERS,
   STATUS,
@@ -49,6 +50,7 @@ export default function OrdersPage() {
   const [tracking, setTracking] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [creating, setCreating] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -116,6 +118,23 @@ export default function OrdersPage() {
     }
   }
 
+  async function remove(o: Order) {
+    if (!window.confirm(`ลบคำสั่งซื้อ #${o.id} ของ ${o.customer.name} พร้อมรายการสินค้าและประวัติสถานะ?\nการลบย้อนกลับไม่ได้`)) return;
+    setBusy(true);
+    setMsg(null);
+    try {
+      const res = await fetch(`/api/admin/orders/${o.id}`, { method: "DELETE" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) return setMsg({ ok: false, text: data.message ?? "ลบไม่สำเร็จ" });
+      setOrders((list) => list.filter((x) => x.id !== o.id));
+      setSelectedId(null);
+    } catch {
+      setMsg({ ok: false, text: "เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ กรุณาลองอีกครั้ง" });
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const tabs: { key: "all" | OrderStatus; label: string }[] = [
     { key: "all", label: "ทั้งหมด" },
     ...STATUS_ORDER.map((s) => ({ key: s, label: STATUS[s].label })),
@@ -127,11 +146,16 @@ export default function OrdersPage() {
   return (
     <main className={`${plex.className} min-h-dvh text-[#10292b]`}>
       <div className="mx-auto max-w-6xl px-5 pb-16 pt-8 md:px-8 md:pt-10">
-        <header className="mb-6">
-          <h1 className="text-3xl font-semibold">คำสั่งซื้อ</h1>
-          <p className="mt-2 text-[#53696b]">
-            {loading ? "กำลังโหลด..." : `คำสั่งซื้อทั้งหมด ${orders.length} รายการ`}
-          </p>
+        <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h1 className="text-3xl font-semibold">คำสั่งซื้อ</h1>
+            <p className="mt-2 text-[#53696b]">
+              {loading ? "กำลังโหลด..." : `คำสั่งซื้อทั้งหมด ${orders.length} รายการ`}
+            </p>
+          </div>
+          <button type="button" onClick={() => setCreating(true)} className={primaryBtn}>
+            + เพิ่มคำสั่งซื้อ
+          </button>
         </header>
 
         {loadError && (
@@ -377,23 +401,30 @@ export default function OrdersPage() {
               </section>
             </div>
 
-            {(selected.status === "pending" || selected.status === "paid" || selected.status === "shipping") && (
-              <div className="flex items-center justify-between gap-3 border-t border-[#d4e3e3] px-6 py-4">
-                {selected.status !== "shipping" ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#d4e3e3] px-6 py-4">
+                <div className="flex flex-wrap items-center gap-1">
                   <button
                     type="button"
                     disabled={busy}
-                    onClick={() =>
-                      window.confirm(`ยกเลิกคำสั่งซื้อ #${selected.id}?`) &&
-                      act(selected, "cancel", "ยกเลิกคำสั่งซื้อแล้ว")
-                    }
+                    onClick={() => remove(selected)}
                     className="h-11 rounded-lg px-4 text-[#b3261e] hover:bg-[#fdecea] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#b3261e]/25 disabled:opacity-50"
                   >
-                    ยกเลิกคำสั่งซื้อ
+                    ลบข้อมูล
                   </button>
-                ) : (
-                  <span />
-                )}
+                  {(selected.status === "pending" || selected.status === "paid") && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        window.confirm(`ยกเลิกคำสั่งซื้อ #${selected.id}?`) &&
+                        act(selected, "cancel", "ยกเลิกคำสั่งซื้อแล้ว")
+                      }
+                      className="h-11 rounded-lg px-4 text-[#b3261e] hover:bg-[#fdecea] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#b3261e]/25 disabled:opacity-50"
+                    >
+                      ยกเลิกคำสั่งซื้อ
+                    </button>
+                  )}
+                </div>
                 {selected.status === "pending" && (
                   <button type="button" disabled={busy} onClick={() => act(selected, "confirm_payment", "ยืนยันการชำระเงินแล้ว")} className={primaryBtn}>
                     {busy ? "กำลังบันทึก..." : "ยืนยันการชำระเงิน"}
@@ -410,9 +441,23 @@ export default function OrdersPage() {
                   </button>
                 )}
               </div>
-            )}
           </div>
         </div>
+      )}
+
+      {creating && (
+        <OrderCreateDialog
+          onClose={() => setCreating(false)}
+          onCreated={(o) => {
+            setOrders((list) => [o, ...list]);
+            setCreating(false);
+            setTab("all");
+            setQ("");
+            setPage(1);
+            open(o);
+            setMsg({ ok: true, text: `เพิ่มคำสั่งซื้อ #${o.id} แล้ว` });
+          }}
+        />
       )}
     </main>
   );

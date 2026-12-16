@@ -61,6 +61,7 @@ const groups: Group[] = [
     items: [
       { label: "ภาพรวม", href: "/ab-admin/overview", icon: "home" },
       { label: "ข้อความติดต่อ", href: "/ab-admin/enquiries", icon: "inbox" },
+      { label: "คำสั่งซื้อ", href: "/ab-admin/orders", icon: "cart" },
       { label: "สถิติการเข้าชม", href: "/ab-admin/stats", icon: "chart" },
       { label: "ผู้ใช้งาน", href: "/ab-admin/users", icon: "users" },
       { label: "ระบบควบคุมบริษัท", href: "/control-company", icon: "grid" },
