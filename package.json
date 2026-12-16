@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "dotenv run -q -f .env.dev -- next dev",
     "build": "prisma generate && next build",
+    "vercel-build": "bash scripts/vercel-build.sh",
     "start": "next start",
     "build:prod": "prisma generate && dotenv run -q -f .env.prod -- next build",
     "start:prod": "dotenv run -q -f .env.prod -- next start",
