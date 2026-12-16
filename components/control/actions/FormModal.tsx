@@ -2,14 +2,14 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import Modal from "./Modal";
-import { DatePicker, DayRangePicker, LogoInput } from "./Pickers";
+import { DatePicker, DayRangePicker, LogoInput, PhotoInput } from "./Pickers";
 
 export type ActionResult = { ok: true; message?: string; redirect?: string } | { ok: false; error: string };
 
 export type Field = {
   name: string;
   label: string;
-  type?: "text" | "number" | "date" | "textarea" | "select" | "email" | "checkbox" | "file" | "dayrange" | "image";
+  type?: "text" | "number" | "date" | "textarea" | "select" | "email" | "checkbox" | "file" | "dayrange" | "image" | "photo";
   accept?: string;
   options?: { value: string; label: string }[];
   required?: boolean;
@@ -101,6 +101,8 @@ export default function FormModal({
                       <DayRangePicker id={`f-${f.name}`} name={f.name} defaultValue={val(f.name)} />
                     ) : f.type === "image" ? (
                       <LogoInput id={`f-${f.name}`} name={f.name} defaultValue={val(f.name)} />
+                    ) : f.type === "photo" ? (
+                      <PhotoInput id={`f-${f.name}`} name={f.name} defaultValue={val(f.name)} />
                     ) : f.type === "file" ? (
                       <input id={`f-${f.name}`} name={f.name} className="input" type="file" accept={f.accept} style={{ paddingTop: 10 }} />
                     ) : (

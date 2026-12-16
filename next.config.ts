@@ -69,7 +69,9 @@ const LOCKED = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   // agentFeedback ใช้เฉพาะ `next dev` (สร้างคำแนะนำใน AGENTS.md ให้ AI agent) — ไม่เปิดใน production
-  ...(isProd ? {} : { experimental: { agentFeedback: true } }),
+  // รูปสินค้าหลายรูปใน /control-company/inventory ส่งผ่าน server action (สูงสุด 8 รูป × ~600KB) — ค่าเริ่มต้น 1MB ไม่พอ
+  // nginx client_max_body_size 20m (scripts/Install_server.sh) ใหญ่กว่านี้อยู่แล้ว
+  experimental: { ...(isProd ? {} : { agentFeedback: true }), serverActions: { bodySizeLimit: "6mb" } },
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

@@ -195,3 +195,94 @@ export function LogoInput({ name, defaultValue, id }: { name: string; defaultVal
     </div>
   );
 }
+
+/** รูปสินค้าหลายรูป: ย่อรูปในเบราว์เซอร์ (ด้านยาวสุด 1200px, JPEG พื้นขาว, ไม่เกิน ~600KB ต่อรูป)
+ *  ส่งเป็นช่อง hidden ชื่อเดียวกันหลายช่องตามลำดับ (รูปแรก = รูปหลัก) · URL เดิมที่ส่งกลับไป = คงรูปเดิม
+ *  defaultValue = JSON รายการ URL (หรือ URL เดียว) */
+export function PhotoInput({ name, defaultValue, id, max = 8 }: { name: string; defaultValue?: string | null; id?: string; max?: number }) {
+  const parse = (v?: string | null): string[] => {
+    if (!v) return [];
+    try { const a: unknown = JSON.parse(v); return Array.isArray(a) ? a.filter((x): x is string => typeof x === "string") : [v]; } catch { return [v]; }
+  };
+  const [srcs, setSrcs] = useState<string[]>(() => parse(defaultValue));
+  const [busy, setBusy] = useState(0);
+  const [err, setErr] = useState("");
+  const LIMIT = 600_000;
+
+  const encode = (file: File) => new Promise<string>((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const big = 1200, s = Math.min(1, big / Math.max(img.width, img.height));
+      const c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(img.width * s)); c.height = Math.max(1, Math.round(img.height * s));
+      const ctx = c.getContext("2d")!;
+      ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
+      ctx.drawImage(img, 0, 0, c.width, c.height);
+      let q = 0.85, out = c.toDataURL("image/jpeg", q);
+      while (out.length > LIMIT && q > 0.4) { q -= 0.1; out = c.toDataURL("image/jpeg", q); }
+      if (out.length > LIMIT) return reject(new Error(`${file.name}: รูปใหญ่เกินไป`));
+      resolve(out);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error(`${file.name}: อ่านรูปไม่ได้`)); };
+    img.src = url;
+  });
+
+  const onFiles = async (input: HTMLInputElement) => {
+    const files = Array.from(input.files ?? []);
+    input.value = "";
+    setErr("");
+    if (!files.length) return;
+    const room = max - srcs.length;
+    const errs: string[] = [];
+    if (files.length > room) errs.push(`เพิ่มได้อีก ${Math.max(0, room)} รูป (สูงสุด ${max} รูป)`);
+    const ok = files.slice(0, Math.max(0, room)).filter((f) => {
+      if (!/^image\/(png|jpeg|webp)$/.test(f.type)) { errs.push(`${f.name}: รองรับเฉพาะ PNG, JPG, WebP`); return false; }
+      if (f.size > 15 * 1024 * 1024) { errs.push(`${f.name}: ไฟล์ใหญ่เกิน 15MB`); return false; }
+      return true;
+    });
+    setBusy((b) => b + ok.length);
+    for (const f of ok) {
+      try { const d = await encode(f); setSrcs((xs) => (xs.length < max ? [...xs, d] : xs)); }
+      catch (e) { errs.push((e as Error).message); }
+      finally { setBusy((b) => b - 1); }
+    }
+    if (errs.length) setErr(errs.join(" · "));
+  };
+
+  const move = (i: number, d: -1 | 1) => setSrcs((xs) => {
+    const j = i + d; if (j < 0 || j >= xs.length) return xs;
+    const a = [...xs]; [a[i], a[j]] = [a[j], a[i]]; return a;
+  });
+
+  return (
+    <div className="logo-in">
+      {srcs.map((s, i) => <input key={i} type="hidden" name={name} value={s} />)}
+      <div className="photo-grid">
+        {srcs.map((s, i) => (
+          <div key={i} className="photo-item">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={s} alt={`รูปสินค้า ${i + 1}`} />
+            {i === 0 && <span className="photo-main">รูปหลัก</span>}
+            <div className="photo-act">
+              <button type="button" className="btn xs" disabled={i === 0} onClick={() => move(i, -1)} aria-label="เลื่อนไปก่อนหน้า">←</button>
+              <button type="button" className="btn xs danger" onClick={() => setSrcs((xs) => xs.filter((_, j) => j !== i))}>ลบ</button>
+              <button type="button" className="btn xs" disabled={i === srcs.length - 1} onClick={() => move(i, 1)} aria-label="เลื่อนไปถัดไป">→</button>
+            </div>
+          </div>
+        ))}
+        {Array.from({ length: busy }, (_, i) => <div key={`b${i}`} className="photo-item photo-busy"><span className="muted small">กำลังเตรียมรูป...</span></div>)}
+        {srcs.length + busy < max && (
+          <label className="photo-item photo-add" htmlFor={id}>
+            <span>+ เพิ่มรูป</span>
+            <small className="muted">{srcs.length}/{max}</small>
+          </label>
+        )}
+      </div>
+      <input id={id} type="file" multiple className="sr-only" accept="image/png,image/jpeg,image/webp" onChange={(e) => onFiles(e.currentTarget)} />
+      <small className="muted">PNG, JPG, WebP · เลือกได้หลายรูปพร้อมกัน · ย่อขนาดอัตโนมัติ · รูปแรก = รูปหลัก (ใช้ ← → เรียงลำดับ)</small>
+      {err && <div className="merror">{err}</div>}
+    </div>
+  );
+}

@@ -23,6 +23,7 @@ export const customerFields: Field[] = [
 
 export const productFields = (suppliers: { value: string; label: string }[]): Field[] => [
   { name: "partNo", label: "Part No.", required: true },
+  { name: "image", label: "รูปสินค้า (ได้หลายรูป สูงสุด 8 รูป)", type: "photo", span: 2, hint: "รูปแรก = รูปหลัก · เผยแพร่ได้ = ใช้เป็นรูปและแกลเลอรีของสินค้าบนเว็บด้วย (ถ้าสินค้าบนเว็บยังไม่มีรูป)" },
   { name: "condition", label: "สภาพ", type: "select", options: ["New", "Used", "Refurbished"].map((v) => ({ value: v, label: v })) },
   { name: "publishable", label: "เผยแพร่บนเว็บไซต์", type: "select", required: true, options: [
     { value: "no", label: "เผยแพร่ไม่ได้ (ใช้ภายใน)" }, { value: "yes", label: "เผยแพร่ได้" },

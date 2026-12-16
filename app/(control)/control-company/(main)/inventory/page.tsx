@@ -49,7 +49,10 @@ async function InventoryPageContent({ searchParams }: { searchParams: Promise<{ 
               {products.length === 0 && <tr><td colSpan={9} className="empty">ไม่พบสินค้า</td></tr>}
               {products.map((p, i) => (
                 <tr key={p.id}>
-                  <td style={{ textAlign: "left", width: 150 }}><span className="link" style={{ lineHeight: 1.6 }}>{p.part}</span>
+                  <td style={{ textAlign: "left", width: 150 }}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    {p.images[0] && <img src={p.images[0]} alt={p.part} className="thumb" loading="lazy" title={p.images.length > 1 ? `${p.images.length} รูป` : undefined} />}
+                    <span className="link" style={{ lineHeight: 1.6 }}>{p.part}</span>
                     <span className="sub" style={{ color: p.publishable ? "var(--primary)" : "var(--muted-2)" }}>{p.publishable ? "● เผยแพร่ได้" : "○ ภายในเท่านั้น"}</span>
                     {p.web && (
                       <a className="sub" href={`/th/products/${p.web.slug}`} target="_blank" rel="noreferrer" title="สต็อกบนเว็บไซต์ = พร้อมขาย">

@@ -621,6 +621,7 @@ model CcProduct {
   refCostNote     String? // เช่น "หลายราคา"
   lastQuotedPrice Decimal? @db.Decimal(14, 2) // ราคาที่เคยเสนอล่าสุด / หน่วย (ก่อน VAT)
   publishable     Boolean  @default(false) // เผยแพร่บนเว็บไซต์ได้ (false = ใช้ภายในเท่านั้น ผูกกับสินค้าบนเว็บไม่ได้)
+  imageIds        String[] @default([]) // รูปสินค้า (id ในตาราง media, รูปแรก = รูปหลัก · isPublic = publishable)
   supplierId      String?
   supplier        CcSupplier? @relation(fields: [supplierId], references: [id])
   createdAt       DateTime @default(now())

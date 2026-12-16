@@ -1,4 +1,5 @@
 // ใช้ฝั่งเซิร์ฟเวอร์เท่านั้น (นำเข้าเฉพาะจาก server component / server action) — ห้าม import จาก "use client"
+import { productImageUrl } from "@/lib/control/product-images";
 // (โปรเจกต์ไม่ได้ติดตั้งแพ็กเกจ server-only จึงใช้ข้อตกลงนี้แทน: ไฟล์นี้เข้าถึงฐานข้อมูลโดยตรง)
 import type { DocKind, DocStatus, JobStatus, Prisma, WarrantyStatus } from "@/lib/control/db";
 import { prisma } from "@/lib/control/db";
@@ -223,11 +224,13 @@ export async function listProducts({ q: qIn, page, stock, pub }: { q?: string; p
         last: money(x.lastQuotedPrice) ?? "—",
         publishable: x.publishable,
         web: x.webProduct, // สินค้าบนเว็บที่ผูกกับ Part No. นี้ (สต็อกบนเว็บ = พร้อมขาย)
+        images: x.imageIds.map((m) => productImageUrl(x.id, m)),
         raw: {
           partNo: x.partNo, description: x.description, stockQty: x.stockQty, stockNote: x.stockNote, reservedQty: x.reservedQty,
           condition: x.condition, refCost: x.refCost == null ? null : num(x.refCost), refCostNote: x.refCostNote,
           lastQuotedPrice: x.lastQuotedPrice == null ? null : num(x.lastQuotedPrice), supplierId: x.supplierId,
           publishable: x.publishable ? "yes" : "no",
+          images: x.imageIds.map((m) => productImageUrl(x.id, m)),
         },
       };
     }),
