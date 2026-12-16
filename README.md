@@ -184,3 +184,7 @@ scripts/               ติดตั้ง dev / deploy server
 - Next.js 16 เปลี่ยน API หลายจุด ดู `node_modules/next/dist/docs/` · หน้าที่อ่านฐานข้อมูลต้องอยู่ใน `<Suspense>` + `await connection()`
 - Prisma 7: ตั้ง URL ใน `prisma.config.ts` · client อยู่ที่ `generated/prisma` · แก้ schema แล้วรัน `npm run db:generate`
 - ดึงโค้ดที่มี migration ใหม่ → `npm run db:migrate` แล้วลบ `.next`
+
+
+
+tranfer repo ไป Absolute design

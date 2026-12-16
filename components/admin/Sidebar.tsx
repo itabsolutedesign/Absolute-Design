@@ -62,15 +62,6 @@ const groups: Group[] = [
       { label: "ภาพรวม", href: "/ab-admin/overview", icon: "home" },
       { label: "ข้อความติดต่อ", href: "/ab-admin/enquiries", icon: "inbox" },
       { label: "สถิติการเข้าชม", href: "/ab-admin/stats", icon: "chart" },
-      { label: "คำสั่งซื้อ", href: "/ab-admin/orders", icon: "cart" },
-      {
-        label: "สินค้า",
-        icon: "box",
-        children: [
-          { label: "รายการสินค้า", href: "/ab-admin/products" },
-          { label: "จัดกลุ่มสินค้า", href: "/ab-admin/products/categories" },
-        ],
-      },
       { label: "ผู้ใช้งาน", href: "/ab-admin/users", icon: "users" },
       { label: "ระบบควบคุมบริษัท", href: "/control-company", icon: "grid" },
     ],
