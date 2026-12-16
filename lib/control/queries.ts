@@ -230,7 +230,7 @@ export async function listProducts({ q: qIn, page, stock, pub }: { q?: string; p
           condition: x.condition, refCost: x.refCost == null ? null : num(x.refCost), refCostNote: x.refCostNote,
           lastQuotedPrice: x.lastQuotedPrice == null ? null : num(x.lastQuotedPrice), supplierId: x.supplierId,
           publishable: x.publishable ? "yes" : "no",
-          images: x.imageIds.map((m) => productImageUrl(x.id, m)),
+          image: JSON.stringify(x.imageIds.map((m) => productImageUrl(x.id, m))), // PhotoInput อ่านเป็นรายการ URL
         },
       };
     }),
