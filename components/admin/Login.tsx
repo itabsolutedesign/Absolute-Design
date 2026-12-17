@@ -121,7 +121,6 @@ export default function AdminLoginPage() {
             id="email"
             type="email"
             autoComplete="username"
-            placeholder="admin@example.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required
