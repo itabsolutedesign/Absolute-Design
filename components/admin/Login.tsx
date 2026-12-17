@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { adminFont as plex } from "@/components/admin/font";
+import { TURNSTILE_SITE_KEY, loadTurnstile, turnstileApi } from "@/lib/turnstile-client";
 
 
 // ?next= ไปได้เฉพาะหน้าหลังบ้าน / ระบบควบคุมบริษัทในเว็บนี้ (กัน open redirect เช่น /%09/evil.com)
@@ -29,6 +30,35 @@ export default function AdminLoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  // Cloudflare Turnstile (เมื่อตั้ง NEXT_PUBLIC_TURNSTILE_SITE_KEY) — ต้องผ่านก่อนกดเข้าสู่ระบบ
+  const [captcha, setCaptcha] = useState("");
+  const [captchaFailed, setCaptchaFailed] = useState(false);
+  const captchaBox = useRef<HTMLDivElement>(null);
+  const captchaId = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!TURNSTILE_SITE_KEY) return;
+    let cancelled = false;
+    loadTurnstile()
+      .then((ts) => {
+        if (cancelled || !captchaBox.current || captchaId.current) return;
+        captchaId.current = ts.render(captchaBox.current, {
+          sitekey: TURNSTILE_SITE_KEY,
+          action: "admin-login", // ต้องตรงกับ TURNSTILE_LOGIN_ACTION ใน lib/site/turnstile.ts
+          language: "th",
+          callback: (token: string) => { setCaptcha(token); setCaptchaFailed(false); },
+          "expired-callback": () => setCaptcha(""),
+          "error-callback": () => { setCaptcha(""); setCaptchaFailed(true); },
+        });
+      })
+      .catch(() => setCaptchaFailed(true));
+    return () => {
+      cancelled = true;
+      const id = captchaId.current;
+      captchaId.current = null;
+      if (id) turnstileApi()?.remove(id);
+    };
+  }, []);
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -38,7 +68,7 @@ export default function AdminLoginPage() {
       const res = await fetch("/api/admin/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email, password, turnstileToken: captcha }),
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
@@ -52,6 +82,11 @@ export default function AdminLoginPage() {
       setError("เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่");
     } finally {
       setLoading(false);
+      // token ใช้ได้ครั้งเดียว → ขอใหม่ทุกครั้งที่กดเข้าสู่ระบบ
+      if (captchaId.current) {
+        turnstileApi()?.reset(captchaId.current);
+        setCaptcha("");
+      }
     }
   }
 
@@ -150,9 +185,18 @@ export default function AdminLoginPage() {
             </button>
           </div>
 
+          {TURNSTILE_SITE_KEY && (
+            <div className="mb-4">
+              <div ref={captchaBox} className="min-h-[65px]" />
+              {captchaFailed && (
+                <p className="m-0 mt-1 text-sm text-[#b3261e]">โหลดระบบตรวจสอบไม่สำเร็จ กรุณาโหลดหน้าใหม่</p>
+              )}
+            </div>
+          )}
+
           <button
             type="submit"
-            disabled={loading || !email || !password}
+            disabled={loading || !email || !password || Boolean(TURNSTILE_SITE_KEY && !captcha)}
             className="mt-2 h-12 rounded-xl bg-[#008080] font-semibold text-white shadow-[0_8px_20px_-10px_rgba(0,128,128,0.8)] transition-colors hover:bg-[#006666] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#008080]/40 disabled:cursor-not-allowed disabled:bg-[#8fc7c7]"
           >
             {loading ? "กำลังเข้าสู่ระบบ..." : "เข้าสู่ระบบ"}

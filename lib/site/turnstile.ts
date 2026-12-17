@@ -13,6 +13,8 @@
 const VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 // ต้องตรงกับ action ที่ฟอร์มส่งให้ widget (components/site/ContactForm.tsx)
 export const TURNSTILE_ACTION = "contact";
+// หน้าเข้าสู่ระบบผู้ดูแล (components/admin/Login.tsx → /api/admin/login) — token ของฟอร์มหนึ่งใช้กับอีกฟอร์มไม่ได้
+export const TURNSTILE_LOGIN_ACTION = "admin-login";
 
 export type TurnstileMode = "on" | "off" | "misconfig";
 
@@ -44,7 +46,7 @@ const bareHost = (h: string) => h.trim().toLowerCase().replace(/:\d+$/, "").repl
 
 // ตรวจ token กับ Cloudflare: ต้อง success, hostname ตรงกับ host ของคำขอ และ action ตรงกับที่ฟอร์มตั้ง
 // ใช้เมื่อ turnstileMode() === "on" เท่านั้น (route ตัดสินกรณี off/misconfig เอง)
-export async function verifyTurnstile(token: string, ip: string, host: string): Promise<boolean> {
+export async function verifyTurnstile(token: string, ip: string, host: string, action: string = TURNSTILE_ACTION): Promise<boolean> {
   const secret = process.env.TURNSTILE_SECRET_KEY;
   if (!secret) return false; // ไม่ควรถูกเรียกในกรณีนี้ — fail closed
   if (!token || token.length > 2048) return false;
@@ -57,7 +59,7 @@ export async function verifyTurnstile(token: string, ip: string, host: string): 
     // token ที่ออกให้เว็บอื่นที่ใช้ site key เดียวกัน / หน้าอื่น ใช้ที่นี่ไม่ได้
     // (หมายเหตุ: test secret ของ Cloudflare คืน hostname "example.com" → ใช้ทดสอบกับ route นี้ไม่ได้ ให้ใช้ key จริง)
     if (!host || bareHost(String(json.hostname ?? "")) !== bareHost(host)) return false;
-    if (json.action !== TURNSTILE_ACTION) return false;
+    if (json.action !== action) return false;
     return true;
   } catch {
     return false; // ตรวจไม่ได้ = ไม่ผ่าน (fail closed)

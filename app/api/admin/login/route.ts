@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { SESSION_COOKIE, createSession, sessionCookieOptions } from "@/lib/admin-auth";
 import { audit } from "@/lib/audit";
 import { ROLES, samePerms, sanitizePerms } from "@/lib/permissions";
+import { TURNSTILE_LOGIN_ACTION, turnstileMode, verifyTurnstile } from "@/lib/site/turnstile";
 import { clientIpFrom } from "@/lib/request-ip";
 
 // แฮชหลอกไว้เทียบเมื่อไม่พบอีเมล ให้เวลาตอบสนองใกล้เคียงกัน (เดาไม่ได้ว่าอีเมลไหนมีในระบบ)
@@ -91,6 +92,16 @@ export async function POST(req: Request) {
   const password = String(body?.password ?? "");
   if (!email || !password) return NextResponse.json({ message: FAIL }, { status: 401 });
   const ip = clientIpFrom(req.headers);
+  // CAPTCHA (Cloudflare Turnstile) ก่อนนับครั้ง/ตรวจรหัสผ่าน — บอตที่ไม่มี token ไม่แตะฐานข้อมูลและไม่ทำให้บัญชีถูกล็อก
+  // ตั้งค่าไม่ครบ (site key แต่ไม่มี secret) → ปฏิเสธ (fail closed) · ไม่ได้ตั้งเลย → ข้าม (ยังมีการล็อกตามจำนวนครั้ง)
+  const captchaMode = turnstileMode();
+  if (captchaMode === "misconfig")
+    return NextResponse.json({ message: "ระบบตรวจสอบ (CAPTCHA) ตั้งค่าไม่ครบ กรุณาแจ้งผู้ดูแลระบบ" }, { status: 503 });
+  if (captchaMode === "on") {
+    const host = req.headers.get("host") || new URL(req.url).host;
+    if (!(await verifyTurnstile(String(body?.turnstileToken ?? ""), ip, host, TURNSTILE_LOGIN_ACTION)))
+      return NextResponse.json({ message: "กรุณายืนยันว่าไม่ใช่บอต แล้วลองเข้าสู่ระบบอีกครั้ง" }, { status: 400 });
+  }
   const userAgent = (req.headers.get("user-agent") ?? "").slice(0, 300);
   const validEmail = EMAIL_RE.test(email);
   const key = validEmail ? email : "(invalid)";
