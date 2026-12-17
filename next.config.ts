@@ -61,7 +61,11 @@ const PAGES = [
 ];
 
 // หลังบ้าน / หน้าเข้าสู่ระบบ / ระบบควบคุมบริษัท: ห้ามฝังใน iframe ทุกกรณี (กัน clickjacking)
+// ห้ามบอต/search engine เก็บ (มีผลแม้หน้าถูกลิงก์จากที่อื่น — robots.txt อย่างเดียวกันได้แค่การ crawl ไม่กันการแสดงใน Google)
+const NOINDEX = { key: "X-Robots-Tag", value: "noindex, nofollow, noarchive, nosnippet, noimageindex" };
+
 const LOCKED = [
+  NOINDEX,
   { key: "X-Frame-Options", value: "DENY" },
   { key: "Content-Security-Policy", value: csp("'none'") },
 ];
@@ -93,6 +97,8 @@ const nextConfig: NextConfig = {
       { source: "/admin-login/:path*", headers: LOCKED },
       { source: "/control-company", headers: LOCKED },
       { source: "/control-company/:path*", headers: LOCKED },
+      // API (รวม /api/admin, /api/control-company) — route ตั้ง CSP เอง จึงใส่เฉพาะ X-Robots-Tag
+      { source: "/api/:path*", headers: [NOINDEX] },
     ];
   },
 };
