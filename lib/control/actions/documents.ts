@@ -3,10 +3,10 @@ import { controlUser, deniedMessage } from "@/lib/control/session";
 import { revalidatePath } from "next/cache";
 import type { ControlDb, DocKind, DocStatus } from "@/lib/control/db";
 import { prisma } from "@/lib/control/db";
-import { DOC_STATUS_OPTIONS, EXPENSE_CATEGORIES } from "@/lib/control/forms";
+import { DOC_STATUS_OPTIONS, EXPENSE_CATEGORIES, WHT_FORMS } from "@/lib/control/forms";
 import { UserFacingError } from "@/lib/control/errors";
 import { audit } from "@/lib/audit";
-import { MAX_AMOUNT, VAT_RATES, dateOf, field, idOf, numberOf, oneOf, optDate, optId, optText } from "@/lib/control/validate";
+import { MAX_AMOUNT, VAT_RATES, WHT_RATES, ValidationError, dateOf, field, idOf, numberOf, oneOf, optDate, optId, optText } from "@/lib/control/validate";
 import { r2, fail, ok, prismaError } from "./util";
 
 const PREFIX: Record<DocKind, string> = {
@@ -21,7 +21,34 @@ const refresh = () => { revalidatePath("/control-company/docs", "layout"); reval
 const isKind = (k: unknown): k is DocKind => typeof k === "string" && Object.hasOwn(PREFIX, k);
 const sectionOf = (kind: DocKind) => (SALES.includes(kind) ? "sales" : BUY.includes(kind) ? "buy" : "expenses");
 /** สถานะที่เลือกได้ในหมวดเอกสารนั้น (ตรงกับตัวเลือกบนหน้าจอ) */
-const statusesFor = (kind: DocKind) => DOC_STATUS_OPTIONS[sectionOf(kind)].map((o) => o.value as DocStatus);
+const statusesFor = (kind: DocKind) => DOC_STATUS_OPTIONS[kind === "WHT" ? "wht" : sectionOf(kind)].map((o) => o.value as DocStatus);
+
+type WhtLineIn = { incomeType: string; amount: number; rate: number; tax: number };
+/** รายการเงินได้ของเอกสารหัก ณ ที่จ่าย (JSON จากฟอร์ม) → ตรวจ + คำนวณภาษีใหม่ฝั่งเซิร์ฟเวอร์ */
+function parseWhtLines(raw: string | null | undefined): WhtLineIn[] {
+  let xs: unknown;
+  try {
+    xs = JSON.parse(raw || "[]");
+  } catch {
+    throw new ValidationError("รายการเงินได้ไม่ถูกต้อง");
+  }
+  if (!Array.isArray(xs)) throw new ValidationError("รายการเงินได้ไม่ถูกต้อง");
+  const lines = xs
+    .map((x, i) => {
+      const o = (x && typeof x === "object" ? x : {}) as Record<string, unknown>;
+      const incomeType = optText(o.incomeType, `ประเภทเงินได้ แถว ${i + 1} `, 200);
+      const amountRaw = String(o.amount ?? "").trim();
+      if (!incomeType && !amountRaw) return null; // แถวว่าง → ข้าม
+      if (!incomeType) throw new ValidationError(`ระบุประเภทเงินได้ แถว ${i + 1}`);
+      const amount = r2(numberOf(amountRaw, `จำนวนเงินที่จ่าย แถว ${i + 1} `, { max: MAX_AMOUNT }));
+      const rate = r2(numberOf(String(o.rate ?? "").trim(), `อัตราภาษี แถว ${i + 1} `, { max: 100 }));
+      return { incomeType, amount, rate, tax: r2((amount * rate) / 100) };
+    })
+    .filter((x): x is WhtLineIn => x !== null);
+  if (!lines.length) throw new ValidationError("ระบุประเภทเงินได้อย่างน้อย 1 รายการ");
+  if (lines.length > 20) throw new ValidationError("รายการเงินได้ได้สูงสุด 20 รายการ");
+  return lines;
+}
 
 async function nextNumber(kind: DocKind, date: Date, db: Pick<ControlDb, "document"> = prisma) {
   const prefix = `${PREFIX[kind]}${date.getUTCFullYear()}${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
@@ -72,15 +99,20 @@ export async function saveDocument(kind: DocKind, fd: FormData) {
     const date = dateOf(dateRaw, "วันที่");
     const partyId = optId(field(fd, "partyId"), isSales ? "ลูกค้า" : "ผู้จำหน่าย / ผู้รับเงิน");
     if (!partyId) return fail(isSales ? "กรุณาเลือกลูกค้า" : "กรุณาเลือกผู้จำหน่าย / ผู้รับเงิน");
+    // หัก ณ ที่จ่าย: ยอด = รวมจำนวนเงินที่จ่ายของทุกรายการ ไม่มี VAT
+    const whtLines = kind === "WHT" ? parseWhtLines(field(fd, "whtLines")) : [];
     const subtotalRaw = field(fd, "subtotal");
-    if (!subtotalRaw?.trim()) return fail("ยอดก่อน VAT ต้องเป็นตัวเลขไม่ติดลบ");
+    if (kind !== "WHT" && !subtotalRaw?.trim()) return fail("ยอดก่อน VAT ต้องเป็นตัวเลขไม่ติดลบ");
     input = {
       date,
       partyId,
+      whtLines,
+      whtForm: kind === "WHT" ? oneOf(field(fd, "whtForm")?.trim(), WHT_FORMS, "แบบ ภ.ง.ด.") : null,
+      whtRate: kind === "WHT" ? 0 : oneOf(Number(field(fd, "whtRate")?.trim() || "0"), WHT_RATES, "อัตราหัก ณ ที่จ่าย"),
       status: field(fd, "status")?.trim() ?? "",
-      subtotal: r2(numberOf(subtotalRaw, "ยอดก่อน VAT", { max: MAX_AMOUNT })),
-      vatRate: oneOf(Number(field(fd, "vatRate")?.trim() || "7"), VAT_RATES, "อัตรา VAT"),
-      dueDate: optDate(field(fd, "dueDate")?.trim(), "วันครบกำหนด"),
+      subtotal: kind === "WHT" ? r2(whtLines.reduce((s, l) => s + l.amount, 0)) : r2(numberOf(subtotalRaw, "ยอดก่อน VAT", { max: MAX_AMOUNT })),
+      vatRate: kind === "WHT" ? 0 : oneOf(Number(field(fd, "vatRate")?.trim() || "7"), VAT_RATES, "อัตรา VAT"),
+      dueDate: kind === "WHT" ? null : optDate(field(fd, "dueDate")?.trim(), "วันครบกำหนด"),
       number: optText(field(fd, "number"), "เลขที่เอกสาร", 40),
       category: optText(field(fd, "category"), "หมวดหมู่", 100),
       refs: optText(field(fd, "refs"), "เอกสารอ้างอิง", 500),
@@ -90,7 +122,7 @@ export async function saveDocument(kind: DocKind, fd: FormData) {
   } catch (e) {
     return userError(e) ?? prismaError(e);
   }
-  const { date, partyId, subtotal, vatRate, dueDate, category, refs, jobId, description } = input;
+  const { date, partyId, subtotal, vatRate, dueDate, category, refs, jobId, description, whtLines, whtForm } = input;
   if (dueDate && dueDate < date) return fail("วันครบกำหนดต้องไม่ก่อนวันที่เอกสาร");
 
   // แก้ไข: ต้องเป็นเอกสารชนิดเดียวกัน (เปลี่ยน kind ระหว่างแก้ไขไม่ได้)
@@ -123,11 +155,15 @@ export async function saveDocument(kind: DocKind, fd: FormData) {
   }
 
   const vat = r2((subtotal * vatRate) / 100);
+  // หัก ณ ที่จ่าย: เอกสาร WHT = รวมจากรายการเงินได้ · เอกสารอื่น = % ของยอดก่อน VAT
+  const whtAmount = kind === "WHT" ? r2(whtLines.reduce((s, l) => s + l.tax, 0)) : r2((subtotal * input.whtRate) / 100);
+  const rates = new Set(whtLines.map((l) => l.rate));
+  const whtRate = kind === "WHT" ? (rates.size === 1 ? whtLines[0].rate : 0) : input.whtRate;
   const number = input.number ?? (id ? null : await nextNumber(kind, date));
   const data = {
     kind, ...(number ? { number } : {}), date, dueDate, status, category, refs, jobId,
     customerId: isSales ? partyId : null, supplierId: isSales ? null : partyId, partyName: party.name,
-    subtotal, vat, total: r2(subtotal + vat), note: description,
+    subtotal, vat, total: r2(subtotal + vat), note: description, whtRate, whtAmount, whtForm,
     paidAt: status === "PAID" ? date : null,
   };
   try {
@@ -135,6 +171,11 @@ export async function saveDocument(kind: DocKind, fd: FormData) {
       const doc = id
         ? await tx.document.update({ where: { id, kind }, data })
         : await tx.document.create({ data: { ...data, number: number! } });
+      if (kind === "WHT") {
+        await tx.whtLine.deleteMany({ where: { documentId: doc.id } });
+        await tx.whtLine.createMany({ data: whtLines.map((l, i) => ({ documentId: doc.id, lineNo: i + 1, ...l })) });
+        return;
+      }
       // รายการเดียวจากช่อง "รายการ" (ใช้คำนวณยอดขายตามสินค้าในภาพรวม)
       await tx.documentItem.deleteMany({ where: { documentId: doc.id } });
       if (description) {
@@ -174,12 +215,12 @@ export async function deleteDocument(id: string) {
 export async function duplicateDocument(id: string) {
   if (!(await controlUser("create"))) return denied("create");
   if (typeof id !== "string" || !/^[\w-]{1,64}$/.test(id)) return fail("ไม่พบเอกสาร");
-  const src = await prisma.document.findUnique({ where: { id }, include: { items: true } });
+  const src = await prisma.document.findUnique({ where: { id }, include: { items: true, whtLines: true } });
   if (!src) return fail("ไม่พบเอกสาร");
   const date = today();
   const number = await nextNumber(src.kind, date);
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { id: _i, createdAt, updatedAt, items, number: _n, ...rest } = src;
+  const { id: _i, createdAt, updatedAt, items, whtLines, number: _n, ...rest } = src;
   try {
     await prisma.document.create({
       data: {
@@ -187,6 +228,8 @@ export async function duplicateDocument(id: string) {
         status: SALES.includes(src.kind) ? "PENDING" : src.kind === "PURCHASE_ORDER" ? "AWAITING_APPROVAL" : "PENDING",
         // eslint-disable-next-line @typescript-eslint/no-unused-vars -- ตัด id / documentId ออกก่อนคัดลอกรายการ
         items: { create: items.map(({ id: _x, documentId: _d, ...it }) => it) },
+        // eslint-disable-next-line @typescript-eslint/no-unused-vars -- ตัด id / documentId ออกก่อนคัดลอกรายการเงินได้
+        whtLines: { create: whtLines.map(({ id: _x, documentId: _d, ...l }) => l) },
       },
     });
   } catch (e) { return prismaError(e, `เลขที่เอกสาร ${number} ถูกใช้พร้อมกัน — กรุณาลองใหม่`); }
@@ -224,7 +267,7 @@ export async function issueReceipt(id: string) {
       await tx.document.create({
         data: {
           kind: "RECEIPT", number: no, date, customerId: inv.customerId, partyName: inv.partyName, refs: inv.number, jobId: inv.jobId,
-          subtotal: inv.subtotal, vat: inv.vat, total: inv.total, status: "PAID", paidAt: date,
+          subtotal: inv.subtotal, vat: inv.vat, total: inv.total, whtRate: inv.whtRate, whtAmount: inv.whtAmount, status: "PAID", paidAt: date,
         },
       });
       await tx.document.update({ where: { id }, data: { refs: [inv.refs, no].filter(Boolean).join(" / ") } });

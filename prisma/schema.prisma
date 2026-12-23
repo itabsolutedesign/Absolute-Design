@@ -832,9 +832,14 @@ model CcDocument {
   paidAt     DateTime?      @db.Date
   source     CcDocSource      @default(COMPANY_CONTROL)
   note       String?
+  // หัก ณ ที่จ่าย — เอกสารทั่วไป: whtRate % ของยอดก่อน VAT · เอกสาร WHT: รวมจาก whtLines
+  whtRate    Decimal        @default(0) @db.Decimal(5, 2)
+  whtAmount  Decimal        @default(0) @db.Decimal(14, 2) // ภาษีที่หัก
+  whtForm    String? // แบบ ภ.ง.ด. ของเอกสารหัก ณ ที่จ่าย เช่น "ภ.ง.ด.3", "ภ.ง.ด.53"
   createdAt  DateTime       @default(now())
   updatedAt  DateTime       @updatedAt
   items      CcDocumentItem[]
+  whtLines   CcWhtLine[]
 
   @@index([kind, date])
   @@index([status])
@@ -855,6 +860,21 @@ model CcDocumentItem {
 
   @@index([documentId])
   @@map("cc_document_items")
+}
+
+// รายการเงินได้ของเอกสารหัก ณ ที่จ่าย (หนังสือรับรอง 50 ทวิ)
+model CcWhtLine {
+  id         String     @id @default(cuid())
+  documentId String
+  document   CcDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  lineNo     Int
+  incomeType String // ประเภทเงินได้ เช่น "ค่าบริการ (ม.40(8))"
+  amount     Decimal    @db.Decimal(14, 2) // จำนวนเงินที่จ่าย (ฐานภาษี)
+  rate       Decimal    @db.Decimal(5, 2) // อัตรา %
+  tax        Decimal    @db.Decimal(14, 2) // ภาษีที่หัก
+
+  @@index([documentId])
+  @@map("cc_wht_lines")
 }
 
 // =====================================================================

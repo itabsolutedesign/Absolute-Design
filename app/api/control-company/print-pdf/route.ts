@@ -5,7 +5,7 @@ import { controlApiDenied, controlUser } from "@/lib/control/session";
 import { archivePrintPdf } from "@/lib/control/print-archive";
 import { publicError } from "@/lib/control/errors";
 
-// POST /api/control-company/print-pdf  { kind: "quotations" | "services", id }
+// POST /api/control-company/print-pdf  { kind: "quotations" | "services" | "wht", id }
 // สร้าง PDF จากหน้าพิมพ์ แล้วบันทึกลง SharePoint — หน้าพิมพ์เรียกทุกครั้งที่สั่งพิมพ์ / บันทึก PDF
 // เขียนไฟล์ลงคลังเอกสาร → ต้องมีสิทธิ์ "เพิ่ม" ในระบบควบคุมบริษัท (ผู้มีสิทธิ์ดูอย่างเดียวยังพิมพ์จากเบราว์เซอร์ได้ แต่ไม่บันทึกลงคลัง)
 export const maxDuration = 60; // Chromium บน Vercel เปิดครั้งแรก (cold start) ใช้เวลาหลายวินาที

@@ -16,7 +16,7 @@ export const ACCOUNTS = {
   "journal-general": "สมุดรายวันทั่วไป", "journal-buy": "สมุดรายวันซื้อ", "journal-sell": "สมุดรายวันขาย",
   "journal-pay": "สมุดรายวันจ่าย", "journal-receive": "สมุดรายวันรับ", ledger: "บัญชีแยกประเภท", closing: "ปิดงบบัญชี",
   "report-trial": "งบทดลอง", "report-pl": "งบกำไรขาดทุน", "report-bs": "งบดุล",
-  "vat-sales": "รายงานภาษีขาย", "vat-purchase": "รายงานภาษีซื้อ",
+  "vat-sales": "รายงานภาษีขาย", "vat-purchase": "รายงานภาษีซื้อ", "wht-report": "รายงานหัก ณ ที่จ่าย (ภ.ง.ด.)",
 } as const;
 
 export const salesNav: DocsNavItem[] = [
@@ -53,7 +53,7 @@ export const accountsNav: DocsNavItem[] = [
   A("ledger", DI.grid),
   A("closing", DI.check),
   { type: "group", label: "รายงานด้านบัญชี", icon: DI.report, children: [A("report-trial", DI.report, true), A("report-pl", DI.report, true), A("report-bs", DI.report, true)] },
-  { type: "group", label: "บริหารภาษีมูลค่าเพิ่ม", icon: DI.vat, children: [A("vat-sales", DI.vat, true), A("vat-purchase", DI.vat, true)] },
+  { type: "group", label: "บริหารภาษี", icon: DI.vat, children: [A("vat-sales", DI.vat, true), A("vat-purchase", DI.vat, true), A("wht-report", DI.percent, true)] },
   { type: "hr" }, HOME, FOOT,
 ];
 

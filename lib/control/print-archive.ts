@@ -12,7 +12,7 @@ import { UserFacingError } from "@/lib/control/errors";
 
 type DocInfo = { number: string; yearBE: number; month: number }; // month = 1–12 (โฟลเดอร์ 01–12)
 
-export const PRINT_DOCS: Record<string, { label: string; storage: "quotations" | "services"; find: (id: string) => Promise<DocInfo | null> }> = {
+export const PRINT_DOCS: Record<string, { label: string; storage: "quotations" | "services" | "withholding"; find: (id: string) => Promise<DocInfo | null> }> = {
   quotations: {
     label: "ใบเสนอราคา",
     storage: "quotations",
@@ -23,6 +23,14 @@ export const PRINT_DOCS: Record<string, { label: string; storage: "quotations" |
     storage: "services",
     find: async (id) => {
       const r = await prisma.serviceReport.findUnique({ where: { id }, select: { number: true, date: true } });
+      return r && { number: r.number, yearBE: r.date.getUTCFullYear() + 543, month: r.date.getUTCMonth() + 1 };
+    },
+  },
+  wht: {
+    label: "หนังสือรับรองหัก ณ ที่จ่าย (50 ทวิ)",
+    storage: "withholding",
+    find: async (id) => {
+      const r = await prisma.document.findFirst({ where: { id, kind: "WHT" }, select: { number: true, date: true } });
       return r && { number: r.number, yearBE: r.date.getUTCFullYear() + 543, month: r.date.getUTCMonth() + 1 };
     },
   },

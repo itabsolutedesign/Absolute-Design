@@ -88,8 +88,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ name: st
     const ids = url.searchParams.getAll("ids").flatMap((x) => x.split(",")).filter(Boolean).slice(0, 5000);
     const rows = await prisma.document.findMany({ where: { kind, ...(ids.length ? { id: { in: ids } } : {}) }, orderBy: [{ date: "desc" }, { number: "desc" }] });
     await audit("control.export", { actor, target: `documents:${kind}`, detail: { rows: rows.length, selected: ids.length } });
-    const head = ["วันที่", "เลขที่เอกสาร", "อ้างอิง", "ชื่อ", "หมวดหมู่", "ครบกำหนด", "ยอดก่อน VAT", "VAT", "ยอดรวม", "สถานะ"];
-    const lines = rows.map((r) => [iso(r.date), r.number, r.refs, r.partyName, r.category, iso(r.dueDate), r.subtotal, r.vat, r.total, r.status].map(csvCell).join(","));
+    const head = ["วันที่", "เลขที่เอกสาร", "อ้างอิง", "ชื่อ", "หมวดหมู่", "ครบกำหนด", "ยอดก่อน VAT", "VAT", "ยอดรวม", "หัก ณ ที่จ่าย %", "ภาษีที่หัก", "แบบ ภ.ง.ด.", "สถานะ"];
+    const lines = rows.map((r) => [iso(r.date), r.number, r.refs, r.partyName, r.category, iso(r.dueDate), r.subtotal, r.vat, r.total, r.whtRate, r.whtAmount, r.whtForm, r.status].map(csvCell).join(","));
     return new Response("﻿" + [head.map(csvCell).join(","), ...lines].join("\r\n"), {
       headers: {
         "Content-Type": "text/csv; charset=utf-8",

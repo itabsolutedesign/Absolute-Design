@@ -36,6 +36,7 @@ export const DOC_STATUS_LABEL: Record<DocStatus, string> = {
   DRAFT: "ฉบับร่าง", PENDING: "รอดำเนินการ", AWAITING_APPROVAL: "รออนุมัติ", APPROVED: "ดำเนินการแล้ว",
   RECEIPT_ISSUED: "เปิดใบเสร็จแล้ว", PAID: "ชำระเงินแล้ว", RECEIVED: "รับสินค้าแล้ว", ISSUED: "ออกแล้ว", CANCELLED: "ยกเลิก",
 };
+export const WHT_STATUS_LABEL: Partial<Record<DocStatus, string>> = { PENDING: "รอดำเนินการ", ISSUED: "ดำเนินการแล้ว", CANCELLED: "ยกเลิก" };
 export const docTone = (s: DocStatus): "green" | "gray" | "amber" =>
   s === "PENDING" ? "amber" : s === "AWAITING_APPROVAL" || s === "DRAFT" || s === "CANCELLED" ? "gray" : "green";
 
@@ -285,23 +286,36 @@ export async function listDocuments(kind: DocKind, { q: qIn, page, status: statu
     ...(dateOk(from) || dateOk(to) ? { date: { ...(dateOk(from) ? { gte: new Date(`${from}T00:00:00Z`) } : {}), ...(dateOk(to) ? { lte: new Date(`${to}T00:00:00Z`) } : {}) } } : {}),
   };
   const p = pageOf(page);
+  const isWht = kind === "WHT";
   const [total, sum, rows] = await Promise.all([
     prisma.document.count({ where }),
-    prisma.document.aggregate({ where, _sum: { total: true } }),
-    prisma.document.findMany({ where, orderBy: [{ date: "desc" }, { number: "desc" }], skip: (p - 1) * PAGE_SIZE, take: PAGE_SIZE }),
+    prisma.document.aggregate({ where, _sum: { total: true, whtAmount: true } }),
+    prisma.document.findMany({
+      where, orderBy: [{ date: "desc" }, { number: "desc" }], skip: (p - 1) * PAGE_SIZE, take: PAGE_SIZE,
+      include: { whtLines: { orderBy: { lineNo: "asc" } } },
+    }),
   ]);
   return {
-    total, page: p, pages: pagesOf(total), sum: num(sum._sum.total),
-    rows: rows.map((r) => ({
-      id: r.id, date: dmy(r.date), no: r.number, refs: r.refs ?? undefined, party: r.partyName,
-      due: kind === "EXPENSE" ? r.category ?? "—" : dmy(r.dueDate) || "—",
-      total: num(r.total), status: r.status, statusLabel: DOC_STATUS_LABEL[r.status], tone: docTone(r.status), source: r.source,
-      raw: {
-        number: r.number, date: iso(r.date), dueDate: r.dueDate ? iso(r.dueDate) : null, category: r.category, partyId: r.customerId ?? r.supplierId,
-        status: r.status, subtotal: num(r.subtotal), vatRate: num(r.subtotal) ? String(Math.round((num(r.vat) / num(r.subtotal)) * 100)) : "7",
-        jobId: r.jobId, refs: r.refs, description: r.note,
-      },
-    })),
+    // หัก ณ ที่จ่าย: ยอดในรายการ = ภาษีที่หัก (ตามต้นแบบ)
+    total, page: p, pages: pagesOf(total), sum: num(isWht ? sum._sum.whtAmount : sum._sum.total),
+    rows: rows.map((r) => {
+      // เอกสารหัก ณ ที่จ่ายเก่าที่ยังไม่มีรายการเงินได้ → เปิดแก้ไขพร้อมแถวเดียวจากยอดเดิม (ให้กรอกประเภทเงินได้)
+      const whtLines = r.whtLines.length
+        ? r.whtLines.map((l) => ({ incomeType: l.incomeType, amount: num(l.amount), rate: num(l.rate) }))
+        : [{ incomeType: "", amount: num(r.subtotal), rate: num(r.whtRate) || 3 }];
+      return {
+        id: r.id, date: dmy(r.date), no: r.number, refs: r.refs ?? undefined, party: r.partyName,
+        due: isWht ? r.whtForm ?? "—" : kind === "EXPENSE" ? r.category ?? "—" : dmy(r.dueDate) || "—",
+        total: num(isWht ? r.whtAmount : r.total), wht: isWht ? 0 : num(r.whtAmount),
+        status: r.status, statusLabel: isWht ? WHT_STATUS_LABEL[r.status] ?? DOC_STATUS_LABEL[r.status] : DOC_STATUS_LABEL[r.status], tone: docTone(r.status), source: r.source,
+        raw: {
+          number: r.number, date: iso(r.date), dueDate: r.dueDate ? iso(r.dueDate) : null, category: r.category, partyId: r.customerId ?? r.supplierId,
+          status: r.status, subtotal: num(r.subtotal), vatRate: num(r.subtotal) ? String(Math.round((num(r.vat) / num(r.subtotal)) * 100)) : "7",
+          whtRate: String(num(r.whtRate)), whtForm: r.whtForm ?? (isWht ? "ภ.ง.ด.3" : null), whtLines: isWht ? JSON.stringify(whtLines) : null,
+          jobId: r.jobId, refs: r.refs, description: r.note,
+        },
+      };
+    }),
   };
 }
 
@@ -331,6 +345,49 @@ export async function accountBalances() {
 }
 
 /** รายงานภาษีขาย / ภาษีซื้อ */
+/** เอกสารหัก ณ ที่จ่าย 1 ใบ + ผู้ถูกหัก (หน้าพิมพ์หนังสือรับรอง 50 ทวิ) */
+export async function getWhtDocument(id: string) {
+  if (!/^[\w-]{1,64}$/.test(id)) return null;
+  const d = await prisma.document.findFirst({
+    where: { id, kind: "WHT" },
+    include: { supplier: { select: { name: true, taxId: true, address: true } }, whtLines: { orderBy: { lineNo: "asc" } } },
+  });
+  if (!d) return null;
+  const lines = d.whtLines.length
+    ? d.whtLines.map((l) => ({ incomeType: l.incomeType, amount: num(l.amount), rate: num(l.rate), tax: num(l.tax) }))
+    : [{ incomeType: "—", amount: num(d.subtotal), rate: num(d.whtRate), tax: num(d.whtAmount) }];
+  return {
+    id: d.id, number: d.number, date: d.date, status: d.status, form: d.whtForm ?? "ภ.ง.ด.3", note: d.note, refs: d.refs,
+    payee: { name: d.supplier?.name ?? d.partyName, taxId: d.supplier?.taxId ?? null, address: d.supplier?.address ?? null },
+    lines, amount: r2n(lines.reduce((s, l) => s + l.amount, 0)), tax: r2n(lines.reduce((s, l) => s + l.tax, 0)),
+  };
+}
+const r2n = (x: number) => Math.round(x * 100) / 100;
+
+/** รายงานหัก ณ ที่จ่ายรายเดือน (เตรียมยื่น ภ.ง.ด.3 / 53 ฯลฯ) — month = "YYYY-MM" */
+export async function whtReport(month: string) {
+  const [y, m] = month.split("-").map(Number);
+  const start = new Date(Date.UTC(y, m - 1, 1)), end = new Date(Date.UTC(y, m, 0));
+  const docs = await prisma.document.findMany({
+    where: { kind: "WHT", status: { not: "CANCELLED" }, date: { gte: start, lte: end } },
+    orderBy: [{ date: "asc" }, { number: "asc" }],
+    include: { supplier: { select: { taxId: true } }, whtLines: { orderBy: { lineNo: "asc" } } },
+  });
+  const rows = docs.map((d) => ({
+    id: d.id, date: dmy(d.date), number: d.number, party: d.partyName, taxId: d.supplier?.taxId ?? "", form: d.whtForm ?? "—",
+    income: d.whtLines.map((l) => l.incomeType).join(", ") || "—",
+    rate: d.whtLines.length ? [...new Set(d.whtLines.map((l) => num(l.rate)))].join(", ") : String(num(d.whtRate)),
+    amount: num(d.subtotal), tax: num(d.whtAmount), status: d.status,
+  }));
+  const byForm = new Map<string, { form: string; count: number; amount: number; tax: number }>();
+  for (const r of rows) {
+    const g = byForm.get(r.form) ?? { form: r.form, count: 0, amount: 0, tax: 0 };
+    g.count++; g.amount = r2n(g.amount + r.amount); g.tax = r2n(g.tax + r.tax);
+    byForm.set(r.form, g);
+  }
+  return { rows, summary: [...byForm.values()].sort((a, b) => a.form.localeCompare(b.form, "th")) };
+}
+
 export async function vatReport(type: "sales" | "purchase") {
   const rows = await prisma.document.findMany({
     where: type === "sales" ? { kind: "TAX_INVOICE", status: { not: "CANCELLED" } } : { kind: { in: ["EXPENSE", "RECEIVING"] }, status: { not: "CANCELLED" }, vat: { gt: 0 } },

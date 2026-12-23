@@ -3,7 +3,7 @@ import { canViewControl } from "@/lib/control/session";
 import { connection } from "next/server";
 import { notFound } from "next/navigation";
 import { ACCOUNTS, JOURNAL_BOOK } from "../../nav";
-import { listJournal, accountBalances, vatReport } from "@/lib/control/queries";
+import { listJournal, accountBalances, vatReport, whtReport } from "@/lib/control/queries";
 import { fmt } from "@/components/control/ui";
 import { ViewModal } from "@/components/control/actions/ActionMenu";
 import { DI } from "@/components/control/docs/doc-icons";
@@ -18,10 +18,10 @@ const Title = ({ title }: { title: string }) => (
   </>
 );
 
-async function PageContent({ params, searchParams }: { params: Promise<{ type: string }>; searchParams: Promise<{ q?: string }> }) {
+async function PageContent({ params, searchParams }: { params: Promise<{ type: string }>; searchParams: Promise<{ q?: string; month?: string }> }) {
   await connection(); // อ่านข้อมูลจริงทุกครั้ง (Next 16 cacheComponents)
   if (!(await canViewControl())) return null; // ไม่มีสิทธิ์ → ไม่ดึงข้อมูล (layout แสดงข้อความแจ้ง)
-  const [{ type }, { q }] = await Promise.all([params, searchParams]);
+  const [{ type }, { q, month: monthIn }] = await Promise.all([params, searchParams]);
   // Object.hasOwn: กัน type อย่าง "constructor" / "__proto__" ที่ไปเจอค่าใน prototype
   if (!Object.hasOwn(ACCOUNTS, type)) notFound();
   const title = ACCOUNTS[type as keyof typeof ACCOUNTS];
@@ -58,6 +58,53 @@ async function PageContent({ params, searchParams }: { params: Promise<{ type: s
           </tbody>
         </table>
         <div className="dfoot" style={{ marginTop: 12 }}>{rows.length} รายการ (แสดงสูงสุด 200 รายการล่าสุด)</div>
+      </>
+    );
+  }
+
+  // ---------- รายงานหัก ณ ที่จ่ายรายเดือน (เตรียมยื่น ภ.ง.ด.3 / 53) ----------
+  if (type === "wht-report") {
+    const now = new Date();
+    const month = typeof monthIn === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(monthIn)
+      ? monthIn
+      : `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
+    const { rows, summary } = await whtReport(month);
+    const [y, m] = month.split("-").map(Number);
+    const label = new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString("th-TH", { month: "long", year: "numeric", timeZone: "UTC" });
+    return (
+      <>
+        <Title title={title} />
+        <form method="get" style={{ display: "flex", gap: 10, alignItems: "center", marginBottom: 16 }}>
+          <label htmlFor="wht-month">เดือนที่จ่าย</label>
+          <input id="wht-month" className="input" type="month" name="month" defaultValue={month} style={{ height: 40, borderRadius: 4, width: 180 }} />
+          <button className="btn" type="submit">แสดง</button>
+        </form>
+        <div className="notice" style={{ marginBottom: 16 }}>
+          {label} · รวมจากเอกสาร ค่าใช้จ่าย › หัก ณ ที่จ่าย ที่ไม่ได้ยกเลิก · เป็นรายการสำหรับเตรียมยื่น ไม่ใช่หลักฐานว่ายื่นภาษีแล้ว (ยื่นภายในวันที่ 7 ของเดือนถัดไป หรือวันที่ 15 ถ้ายื่นออนไลน์)
+        </div>
+        <table className="dtable" style={{ maxWidth: 720, marginBottom: 24 }}>
+          <thead><tr><th>แบบ</th><th style={{ textAlign: "right" }}>จำนวนราย</th><th style={{ textAlign: "right" }}>เงินได้ที่จ่าย</th><th style={{ textAlign: "right" }}>ภาษีที่หักนำส่ง</th></tr></thead>
+          <tbody>
+            {summary.length === 0 && <tr><td colSpan={4} className="empty">ไม่มีรายการหัก ณ ที่จ่ายในเดือนนี้</td></tr>}
+            {summary.map((g) => <tr key={g.form}><td>{g.form}</td><td className="num right">{g.count}</td><td className="num right">{fmt(g.amount)}</td><td className="num right">{fmt(g.tax)}</td></tr>)}
+          </tbody>
+          {summary.length > 0 && (
+            <tfoot><tr><th>รวม</th><th style={{ textAlign: "right" }}>{rows.length}</th><th style={{ textAlign: "right" }}>{fmt(summary.reduce((s, g) => s + g.amount, 0))}</th><th style={{ textAlign: "right" }}>{fmt(summary.reduce((s, g) => s + g.tax, 0))}</th></tr></tfoot>
+          )}
+        </table>
+        <table className="dtable">
+          <thead><tr><th>วันที่</th><th>เลขที่เอกสาร</th><th>ผู้ถูกหัก</th><th>เลขผู้เสียภาษี</th><th>แบบ</th><th>ประเภทเงินได้</th><th style={{ textAlign: "right" }}>อัตรา %</th><th style={{ textAlign: "right" }}>เงินได้</th><th style={{ textAlign: "right" }}>ภาษีที่หัก</th><th /></tr></thead>
+          <tbody>
+            {rows.length === 0 && <tr><td colSpan={10} className="empty">ไม่พบรายการ</td></tr>}
+            {rows.map((r) => (
+              <tr key={r.id}>
+                <td>{r.date}</td><td className="link">{r.number}</td><td>{r.party}</td><td>{r.taxId || "—"}</td><td>{r.form}</td><td>{r.income}</td>
+                <td className="num right">{r.rate}</td><td className="num right">{fmt(r.amount)}</td><td className="num right">{fmt(r.tax)}</td>
+                <td><a className="btn xs" href={`/control-company/print/wht/${r.id}`} target="_blank" rel="noreferrer">50 ทวิ</a></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </>
     );
   }

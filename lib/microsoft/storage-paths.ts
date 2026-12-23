@@ -6,6 +6,7 @@ import { normalizeFolder } from "@/lib/microsoft/folder";
 export const STORAGE_KINDS = [
   { key: "quotations", label: "ใบเสนอราคา (Quotation)", def: "Quotations", active: true },
   { key: "services", label: "Service Report", def: "ServiceReports", active: true },
+  { key: "withholding", label: "หนังสือรับรองหัก ณ ที่จ่าย (50 ทวิ)", def: "WithholdingTax", active: true },
   { key: "invoices", label: "ใบกำกับภาษี / ใบแจ้งหนี้ (Invoice)", def: "Invoices", active: false },
   { key: "billing", label: "ใบวางบิล", def: "Billing", active: false },
   { key: "receipts", label: "ใบเสร็จรับเงิน", def: "Receipts", active: false },

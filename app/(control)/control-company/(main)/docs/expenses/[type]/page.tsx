@@ -20,15 +20,22 @@ async function PageContent({ params, searchParams }: { params: Promise<{ type: s
   if (!Object.hasOwn(EXPENSES, type) || !Object.hasOwn(KIND, type)) notFound();
   const title = EXPENSES[type as keyof typeof EXPENSES];
   const kind = KIND[type];
+  const isWht = kind === "WHT";
   const [{ rows, total, page, pages, sum }, parties, jobs] = await Promise.all([listDocuments(kind, sp), supplierOptions(), jobSelectOptions()]);
   return (
-    <DocTable title={title} crumb="ค่าใช้จ่าย" kind={kind} partyLabel="ชื่อผู้จำหน่าย / โปรเจ็ค" dueLabel={type === "expenses" ? "หมวดหมู่" : "ครบกำหนด"} rows={rows} statuses={DOC_STATUS_OPTIONS.expenses}
+    <DocTable title={title} crumb="ค่าใช้จ่าย" kind={kind}
+      partyLabel={isWht ? "ชื่อผู้ถูกหัก ณ ที่จ่าย / โปรเจ็ค" : "ชื่อผู้จำหน่าย / โปรเจ็ค"}
+      dueLabel={type === "expenses" ? "หมวดหมู่" : isWht ? "แบบฟอร์ม" : "ครบกำหนด"}
+      amountLabel={isWht ? "ภาษีที่หัก" : undefined} sumLabel={isWht ? "ภาษีที่หักรวม" : undefined}
+      rows={rows} statuses={isWht ? DOC_STATUS_OPTIONS.wht : DOC_STATUS_OPTIONS.expenses}
       count={total} page={page} pages={pages} sum={sum} query={sp}
       fields={documentFields("expenses", kind, parties, jobs)} save={saveDocument.bind(null, kind)}
       setStatus={setDocumentStatus} remove={deleteDocument} duplicate={duplicateDocument}
       can={{ create: can.create, edit: can.edit, delete: can.delete }}
-      extraMenu={(r) => kind === "TAX_INVOICE" && r.status !== "RECEIPT_ISSUED" && r.status !== "PAID" && r.status !== "CANCELLED"
-        ? [{ label: "ออกใบเสร็จรับเงิน", run: issueReceipt.bind(null, r.id), confirm: `ออกใบเสร็จรับเงินสำหรับ ${r.no}?` }] : []} />
+      extraMenu={(r) => isWht
+        ? [{ label: "พิมพ์หนังสือรับรอง 50 ทวิ", href: `/control-company/print/wht/${r.id}`, newTab: true }]
+        : kind === "TAX_INVOICE" && r.status !== "RECEIPT_ISSUED" && r.status !== "PAID" && r.status !== "CANCELLED"
+          ? [{ label: "ออกใบเสร็จรับเงิน", run: issueReceipt.bind(null, r.id), confirm: `ออกใบเสร็จรับเงินสำหรับ ${r.no}?` }] : []} />
   );
 }
 

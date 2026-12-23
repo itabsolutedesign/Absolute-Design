@@ -19,6 +19,7 @@ function delegates(c: Client) {
     job: c.ccJob,
     document: c.ccDocument,
     documentItem: c.ccDocumentItem,
+    whtLine: c.ccWhtLine,
     journalEntry: c.ccJournalEntry,
     journalLine: c.ccJournalLine,
     file: c.ccFile,

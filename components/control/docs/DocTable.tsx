@@ -4,17 +4,17 @@ import { ActionMenu, StatusSelect, type MenuItem } from "@/components/control/ac
 import { DocFilters, SelectAll } from "./DocClient";
 
 export type DocRow = {
-  id: string; date: string; no: string; refs?: string; party: string; due: string; total: number;
+  id: string; date: string; no: string; refs?: string; party: string; due: string; total: number; wht?: number;
   status: string; statusLabel: string; tone?: "green" | "gray" | "amber"; source: string;
   raw: Record<string, string | number | null>;
 };
 
 export default function DocTable({
-  title, crumb, kind, rows, partyLabel = "ชื่อลูกค้า / โปรเจ็ค", dueLabel = "ครบกำหนด", statuses,
+  title, crumb, kind, rows, partyLabel = "ชื่อลูกค้า / โปรเจ็ค", dueLabel = "ครบกำหนด", amountLabel = "ยอดรวม", sumLabel = "ยอดรวมรายการที่แสดง", statuses,
   count, page, pages, sum, query, fields, save, setStatus, extraMenu = () => [], remove, duplicate,
   can = { create: true, edit: true, delete: true },
 }: {
-  title: string; crumb: string; kind: string; rows: DocRow[]; partyLabel?: string; dueLabel?: string;
+  title: string; crumb: string; kind: string; rows: DocRow[]; partyLabel?: string; dueLabel?: string; amountLabel?: string; sumLabel?: string;
   statuses: { value: string; label: string }[];
   count: number; page: number; pages: number; sum: number; query: Record<string, string | undefined>;
   fields: Field[];
@@ -66,7 +66,7 @@ export default function DocTable({
                 <th style={{ width: 178 }}>เลขที่เอกสาร</th>
                 <th>{partyLabel}</th>
                 <th style={{ width: 130 }}>{dueLabel}</th>
-                <th style={{ width: 120, textAlign: "right" }}>ยอดรวม</th>
+                <th style={{ width: 120, textAlign: "right" }}>{amountLabel}</th>
                 <th style={{ width: 200 }}>สถานะ</th>
                 <th style={{ width: 50, textAlign: "right" }}>···</th>
               </tr>
@@ -80,7 +80,10 @@ export default function DocTable({
                   <td><span className="link" style={{ fontSize: 13 }}>{r.no}</span>{r.refs && <span className="sub">{r.refs}</span>}</td>
                   <td>{r.party}</td>
                   <td>{r.due}</td>
-                  <td className="num right">{fmt(r.total)}</td>
+                  <td className="num right">
+                    {fmt(r.total)}
+                    {!!r.wht && <span className="sub" title="หัก ณ ที่จ่าย · ยอดสุทธิ">หัก {fmt(r.wht)} · สุทธิ {fmt(r.total - r.wht)}</span>}
+                  </td>
                   <td>
                     {can.edit
                       ? <StatusSelect compact width={180} value={r.status} options={statuses.some((s) => s.value === r.status) ? statuses : [{ value: r.status, label: r.statusLabel }, ...statuses]} onChange={setStatus.bind(null, r.id)} />
@@ -119,7 +122,7 @@ export default function DocTable({
         <select defaultValue="20" aria-label="รายการต่อหน้า"><option>20</option></select>
         <span>{count ? `${from}–${to} จาก ${count}` : "0 รายการ"}</span>
         <span className="sp" />
-        <div className="dsum">ยอดรวมรายการที่แสดง <b className="num">{fmt(sum)}</b><small>รวมรายการยกเลิกตามตัวกรอง</small></div>
+        <div className="dsum">{sumLabel} <b className="num">{fmt(sum)}</b><small>รวมรายการยกเลิกตามตัวกรอง</small></div>
       </div>
       <div className="dfoot">{count} รายการ{can.edit && " · ส่งออก CSV: ติ๊กเลือกเฉพาะบางรายการได้ ถ้าไม่ติ๊กจะส่งออกทั้งหมด"}</div>
     </>
