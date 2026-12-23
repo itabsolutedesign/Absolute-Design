@@ -1,13 +1,17 @@
-import puppeteer, { type Browser } from "puppeteer";
+import type { Browser } from "puppeteer-core";
 import { SESSION_COOKIE } from "@/lib/admin-auth";
 import { UserFacingError, logInternal } from "@/lib/control/errors";
 
 // สร้างไฟล์ PDF จากหน้าพิมพ์ของระบบควบคุมบริษัท (/control-company/print/...) ด้วย Chrome แบบ headless ฝั่งเซิร์ฟเวอร์
 // เปิดหน้าเดียวกับที่ผู้ใช้สั่งพิมพ์ ด้วย session ของผู้ใช้คนนั้น → PDF หน้าตาเหมือนสั่ง "บันทึกเป็น PDF" จากเบราว์เซอร์
 //
-// ต้องมี Chrome สำหรับ Puppeteer บนเครื่องที่รันเว็บ: `npx puppeteer browsers install chrome`
-// (หรือชี้ไปที่ Chrome ที่ติดตั้งไว้แล้วด้วย env PUPPETEER_EXECUTABLE_PATH)
-// env PDF_BASE_URL (ไม่บังคับ) = ที่อยู่ที่เซิร์ฟเวอร์เรียกตัวเองได้ ค่าเริ่มต้น http://127.0.0.1:$PORT (Next ฟังเฉพาะ 127.0.0.1 ตาม ecosystem.config.js)
+// Chrome ที่ใช้:
+// - Vercel (env VERCEL): Chromium แบบ serverless จาก @sparticuz/chromium + puppeteer-core (ไม่ต้องติดตั้งอะไรเพิ่ม)
+//   ไฟล์ Chromium ถูกรวมเข้า function ด้วย outputFileTracingIncludes ใน next.config.ts · memory/เวลา ตั้งใน vercel.json
+// - เซิร์ฟเวอร์ของเราเอง / เครื่อง dev: Chrome ของ Puppeteer `npx puppeteer browsers install chrome`
+//   (หรือชี้ไปที่ Chrome ที่ติดตั้งไว้แล้วด้วย env PUPPETEER_EXECUTABLE_PATH)
+// ที่อยู่ที่ Chrome เปิดหน้าพิมพ์: env PDF_BASE_URL ถ้าตั้งไว้ · บน Vercel = origin ของคำขอ (https://www.absolutedesign.co.th)
+// · ที่อื่น = http://127.0.0.1:$PORT (Next ฟังเฉพาะ 127.0.0.1 ตาม ecosystem.config.js)
 //
 // ความปลอดภัย:
 // - ทุกคำขอใช้ browser context แยก (incognito) → cookie session ของผู้ใช้แต่ละคนไม่ปนกัน และถูกทิ้งเมื่อเสร็จ
@@ -62,6 +66,22 @@ const SANDBOX_HELP =
   "(Ubuntu 23.10+ บล็อก unprivileged user namespaces) หรือตั้ง env PUPPETEER_DISABLE_SANDBOX=1 แล้ว restart " +
   "/ Chrome sandbox unavailable: add an AppArmor profile for the Puppeteer Chrome binary or set PUPPETEER_DISABLE_SANDBOX=1";
 
+/**
+ * ฟอนต์ไทยสำหรับ Chromium บน Vercel: Noto Sans Thai (SIL OFL — lib/control/fonts/OFL.txt)
+ * หน้าพิมพ์ใช้ "Leelawadee UI", Tahoma (ฟอนต์ของ Windows ไม่มีบนเซิร์ฟเวอร์) → Chrome ใช้ฟอนต์นี้แทนสำหรับตัวอักษรไทย
+ * @sparticuz/chromium ตั้ง FONTCONFIG_PATH=/tmp/fonts — คัดลอกไฟล์ไปไว้ที่นั่น
+ */
+async function installThaiFont() {
+  const { copyFile, mkdir, access } = await import("node:fs/promises");
+  const { join } = await import("node:path");
+  const { tmpdir } = await import("node:os");
+  const dir = process.env.FONTCONFIG_PATH || join(tmpdir(), "fonts");
+  const dest = join(dir, "NotoSansThai.ttf");
+  if (await access(dest).then(() => true, () => false)) return;
+  await mkdir(dir, { recursive: true });
+  await copyFile(join(process.cwd(), "lib/control/fonts/NotoSansThai.ttf"), dest);
+}
+
 /** เปิด Chrome หนึ่งครั้ง (ผู้เรียกพร้อมกันใช้ promise เดียวกัน — ไม่เปิด Chrome ซ้อนกัน) */
 async function launchBrowser(): Promise<Browser> {
   // ค่าเริ่มต้น: ใช้ Chrome sandbox · --no-sandbox เฉพาะเมื่อรันเป็น root (Chrome ไม่ยอมเปิด sandbox ใต้ root)
@@ -74,6 +94,14 @@ async function launchBrowser(): Promise<Browser> {
   }
   const noSandbox = runningAsRoot || optOut;
   try {
+    if (process.env.VERCEL) {
+      // Vercel ไม่มี Chrome ติดตั้ง และไฟล์ระบบอ่านอย่างเดียว → ใช้ Chromium ที่แตกไฟล์ลง /tmp ตอนเปิดครั้งแรก
+      const [{ default: chromium }, { default: core }] = await Promise.all([import("@sparticuz/chromium"), import("puppeteer-core")]);
+      const executablePath = await chromium.executablePath(); // แตก Chromium + ฟอนต์พื้นฐานลง /tmp
+      await installThaiFont(); // Chromium serverless ไม่มีฟอนต์ไทย — ต้องวางก่อนเปิด Chrome (fontconfig อ่านโฟลเดอร์ตอนเริ่ม)
+      return await core.launch({ headless: true, args: chromium.args, executablePath, defaultViewport: { width: 1240, height: 1754 } });
+    }
+    const { default: puppeteer } = await import("puppeteer");
     return await puppeteer.launch({
       headless: true,
       args: [...(noSandbox ? ["--no-sandbox", "--disable-setuid-sandbox"] : []), "--disable-dev-shm-usage", "--font-render-hinting=none"],
@@ -115,20 +143,47 @@ async function getBrowser(): Promise<Browser> {
   }
 }
 
-export function internalOrigin() {
-  return (process.env.PDF_BASE_URL || `http://127.0.0.1:${process.env.PORT || 3000}`).replace(/\/+$/, "");
+/** โดเมนของโปรเจกต์นี้บน Vercel (production + www/ไม่มี www, URL ของ deployment/branch) */
+function vercelHosts() {
+  const hosts = new Set<string>();
+  for (const h of [process.env.VERCEL_PROJECT_PRODUCTION_URL, process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL]) {
+    if (!h) continue;
+    const host = h.toLowerCase();
+    hosts.add(host);
+    hosts.add(host.startsWith("www.") ? host.slice(4) : `www.${host}`);
+  }
+  return hosts;
+}
+
+/**
+ * ที่อยู่ที่ Chrome ใช้เปิดหน้าพิมพ์ (cookie session ของผู้ใช้ถูกส่งไปที่นี่ — ต้องเป็นเว็บเราเท่านั้น)
+ * 1) env PDF_BASE_URL  2) บน Vercel: origin ของคำขอ เฉพาะเมื่อเป็นโดเมนของโปรเจกต์นี้ (กัน Host header ปลอม)  3) http://127.0.0.1:$PORT
+ */
+export function internalOrigin(requestOrigin?: string) {
+  if (process.env.PDF_BASE_URL) return process.env.PDF_BASE_URL.replace(/\/+$/, "");
+  if (process.env.VERCEL) {
+    let u: URL | null = null;
+    try {
+      u = requestOrigin ? new URL(requestOrigin) : null;
+    } catch {
+      u = null;
+    }
+    if (u && u.protocol === "https:" && vercelHosts().has(u.hostname.toLowerCase())) return u.origin;
+    throw new UserFacingError("ตั้งค่า PDF_BASE_URL ใน Vercel (เช่น https://www.absolutedesign.co.th) ก่อนสร้าง PDF", 503);
+  }
+  return `http://127.0.0.1:${process.env.PORT || 3000}`;
 }
 
 /**
  * path = หน้าพิมพ์ เช่น /control-company/print/quotations/<id> · sessionToken = cookie admin_session ของผู้ใช้
  * userKey = id ผู้ใช้ (ใช้จำกัดจำนวนครั้งต่อผู้ใช้)
  */
-export async function renderPrintPdf(path: string, sessionToken: string, userKey: string): Promise<Uint8Array> {
+export async function renderPrintPdf(path: string, sessionToken: string, userKey: string, requestOrigin?: string): Promise<Uint8Array> {
   if (!path.startsWith("/control-company/print/")) throw new UserFacingError("Invalid print path", 400);
   takeRate(userKey);
   await acquire();
   try {
-    const origin = internalOrigin();
+    const origin = internalOrigin(requestOrigin);
     const browser = await getBrowser();
     const context = await browser.createBrowserContext(); // incognito: cookie jar แยกต่อคำขอ
     try {
@@ -138,6 +193,7 @@ export async function renderPrintPdf(path: string, sessionToken: string, userKey
         domain: new URL(origin).hostname,
         path: "/",
         httpOnly: true,
+        secure: origin.startsWith("https:"),
         sameSite: "Lax",
       });
       const page = await context.newPage();

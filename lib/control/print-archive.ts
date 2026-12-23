@@ -33,7 +33,14 @@ const safeName = (s: string) => s.replace(/["*:<>?/\\|#%]/g, "-").replace(/\s+/g
 export class ArchiveError extends UserFacingError {}
 
 /** userKey = id ผู้ใช้ที่สั่งพิมพ์ (ใช้จำกัดจำนวนครั้งต่อผู้ใช้ใน renderPrintPdf) */
-export async function archivePrintPdf(kind: string, id: string, sessionToken: string, userKey: string, uploaderEmail?: string) {
+export async function archivePrintPdf(
+  kind: string,
+  id: string,
+  sessionToken: string,
+  userKey: string,
+  uploaderEmail?: string,
+  requestOrigin?: string, // origin ของคำขอ — Chrome บน Vercel เปิดหน้าพิมพ์ผ่านที่อยู่นี้
+) {
   const def = Object.hasOwn(PRINT_DOCS, kind) ? PRINT_DOCS[kind] : null;
   if (!def || !/^[\w-]{1,64}$/.test(id)) throw new ArchiveError("ไม่รู้จักเอกสารนี้", 400);
   const store = await getStorageSettings();
@@ -46,7 +53,7 @@ export async function archivePrintPdf(kind: string, id: string, sessionToken: st
   const doc = await def.find(id);
   if (!doc) throw new ArchiveError("ไม่พบเอกสาร", 404);
 
-  const pdf = await renderPrintPdf(`/control-company/print/${kind}/${id}`, sessionToken, userKey);
+  const pdf = await renderPrintPdf(`/control-company/print/${kind}/${id}`, sessionToken, userKey, requestOrigin);
   const name = `${safeName(doc.number)}.pdf`;
   const folder = [store.paths[def.storage], store.byYear ? String(doc.yearBE) : ""].filter(Boolean).join("/");
   const body = pdf.buffer.slice(pdf.byteOffset, pdf.byteOffset + pdf.byteLength) as ArrayBuffer;

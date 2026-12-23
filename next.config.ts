@@ -71,6 +71,11 @@ const LOCKED = [
 ];
 
 const nextConfig: NextConfig = {
+  // สร้าง PDF บน Vercel (lib/control/pdf.ts): ไม่ bundle Chromium/puppeteer และรวมไฟล์ Chromium (bin/*.br) เข้า function ที่สร้าง PDF
+  serverExternalPackages: ["@sparticuz/chromium", "puppeteer-core", "puppeteer"],
+  outputFileTracingIncludes: {
+    "/api/control-company/print-pdf": ["./node_modules/@sparticuz/chromium/bin/**/*", "./lib/control/fonts/**/*"],
+  },
   poweredByHeader: false,
   // agentFeedback ใช้เฉพาะ `next dev` (สร้างคำแนะนำใน AGENTS.md ให้ AI agent) — ไม่เปิดใน production
   // รูปสินค้าหลายรูปใน /control-company/inventory ส่งผ่าน server action (สูงสุด 8 รูป × ~600KB) — ค่าเริ่มต้น 1MB ไม่พอ
