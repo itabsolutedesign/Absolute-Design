@@ -104,7 +104,10 @@ export async function saveQuotation(raw: QuotationInput): Promise<SaveResult> {
   const beforeVat = r2(subtotal - discount);
   const vat = r2(beforeVat * 0.07);
   const total = r2(beforeVat + vat);
-  const wht = r2((beforeVat * input.whtRate) / 100);
+  // หัก ณ ที่จ่าย (ตามต้นแบบ): ฐาน = รายการงานบริการ / งานซ่อม เฉลี่ยส่วนลดตามสัดส่วน · ต้องระบุประเภทงานทุกรายการที่มีราคา
+  if (input.whtRate > 0 && items.some((i) => i.unitPrice && !i.workType)) return { ok: false, error: "หัก ณ ที่จ่าย: กรุณาเลือกประเภทงานให้ครบทุกรายการที่มีราคา (หักเฉพาะงานบริการ / งานซ่อม)" };
+  const serviceSub = items.filter((i) => i.workType === "งานบริการ" || i.workType === "งานซ่อม").reduce((s, i) => s + i.qty * i.unitPrice, 0);
+  const wht = r2(subtotal ? ((serviceSub * (beforeVat / subtotal)) * input.whtRate) / 100 : 0);
 
   const existing = input.id ? await prisma.quotation.findUnique({ where: { id: input.id }, select: { seq: true } }) : null;
   if (input.id && !existing) return { ok: false, error: "ไม่พบใบเสนอราคานี้แล้ว อาจถูกลบไปก่อนหน้า" };

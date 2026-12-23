@@ -3,7 +3,8 @@ import { controlUser } from "@/lib/control/session";
 import type { DocKind } from "@/lib/control/db";
 import { prisma } from "@/lib/control/db";
 import { customerFolder } from "@/lib/control/graph";
-import { DOC_STATUS_LABEL, JOB_STATUS_LABEL, WARRANTY_LABEL, docTone, num } from "@/lib/control/queries";
+import { JOB_STATUS_LABEL, WARRANTY_LABEL, docTone, num } from "@/lib/control/queries";
+import { docStatusLabel } from "@/lib/control/forms";
 
 const KIND_LABEL: Record<DocKind, string> = {
   BILLING: "ใบวางบิล", TAX_INVOICE: "ใบกำกับภาษี", RECEIPT: "ใบเสร็จรับเงิน", CASH_SALE: "ขายเงินสด", CREDIT_NOTE: "ใบลดหนี้",
@@ -54,8 +55,8 @@ export async function getCustomerDetail(id: string) {
     }),
     prisma.document.aggregate({ where: { ...live, kind: { in: ["TAX_INVOICE", "CASH_SALE"] } }, _sum: { total: true } }),
     prisma.document.aggregate({ where: { customerId: id, kind: "RECEIPT", status: "PAID" }, _sum: { total: true } }),
-    prisma.document.aggregate({ where: { customerId: id, kind: "TAX_INVOICE", status: "PENDING" }, _sum: { total: true }, _count: true }),
-    prisma.document.aggregate({ where: { customerId: id, kind: "TAX_INVOICE", status: "PENDING", dueDate: { lt: today } }, _sum: { total: true }, _count: true }),
+    prisma.document.aggregate({ where: { customerId: id, kind: "TAX_INVOICE", status: { in: ["PENDING", "APPROVED"] } }, _sum: { total: true }, _count: true }),
+    prisma.document.aggregate({ where: { customerId: id, kind: "TAX_INVOICE", status: { in: ["PENDING", "APPROVED"] }, dueDate: { lt: today } }, _sum: { total: true }, _count: true }),
     prisma.quotation.findFirst({ where: { customerId: id }, orderBy: { date: "desc" }, select: { date: true } }),
     prisma.document.findFirst({ where: { customerId: id }, orderBy: { date: "desc" }, select: { date: true } }),
   ]);
@@ -91,8 +92,8 @@ export async function getCustomerDetail(id: string) {
     documents: docs.map((d) => ({
       id: d.id, kind: KIND_LABEL[d.kind], href: `/control-company/docs/${KIND_PATH[d.kind]}?q=${encodeURIComponent(d.number)}`,
       number: d.number, date: iso(d.date)!, dueDate: iso(d.dueDate), paidAt: iso(d.paidAt), total: num(d.total),
-      status: DOC_STATUS_LABEL[d.status], tone: docTone(d.status),
-      overdue: d.kind === "TAX_INVOICE" && d.status === "PENDING" && !!d.dueDate && d.dueDate < today, refs: d.refs,
+      status: docStatusLabel(d.kind, d.status), tone: docTone(d.status),
+      overdue: d.kind === "TAX_INVOICE" && (d.status === "PENDING" || d.status === "APPROVED") && !!d.dueDate && d.dueDate < today, refs: d.refs,
     })),
     limit: LIMIT,
   };

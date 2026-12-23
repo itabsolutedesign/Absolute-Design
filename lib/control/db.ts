@@ -17,6 +17,7 @@ function delegates(c: Client) {
     quotationItem: c.ccQuotationItem,
     serviceReport: c.ccServiceReport,
     job: c.ccJob,
+    jobEvent: c.ccJobEvent,
     document: c.ccDocument,
     documentItem: c.ccDocumentItem,
     whtLine: c.ccWhtLine,

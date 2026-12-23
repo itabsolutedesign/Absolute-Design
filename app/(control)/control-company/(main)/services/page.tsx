@@ -1,12 +1,12 @@
 import { Suspense } from "react";
 import { controlPerms } from "@/lib/control/session";
 import { connection } from "next/server";
-import { listServiceReports, customerSelectOptions, quotationSelectOptions } from "@/lib/control/queries";
+import { listServiceReports, customerSelectOptions, quotationSelectOptions, serviceLinkOptions } from "@/lib/control/queries";
 import { PageHead, SearchBox } from "@/components/control/ui";
 import FormModal from "@/components/control/actions/FormModal";
 import FilterSelect from "@/components/control/actions/FilterSelect";
 import { ActionButton } from "@/components/control/actions/ActionMenu";
-import { serviceFields, WARRANTY_OPTIONS } from "@/lib/control/forms";
+import { serviceFields, WARRANTY_OPTIONS, SR_DEFAULT_TERMS } from "@/lib/control/forms";
 import { saveServiceReport, deleteServiceReport, importServiceReports } from "@/lib/control/actions/services";
 
 export const metadata = { title: "Service Report" };
@@ -16,8 +16,8 @@ async function ServicesPageContent({ searchParams }: { searchParams: Promise<{ q
   const can = await controlPerms();
   if (!can.view) return null; // ไม่มีสิทธิ์ → ไม่ดึงข้อมูล (layout แสดงข้อความแจ้ง)
   const sp = await searchParams;
-  const [groups, customers, quotations] = await Promise.all([listServiceReports(sp), customerSelectOptions(), quotationSelectOptions()]);
-  const fields = serviceFields(customers, quotations);
+  const [groups, customers, quotations, links] = await Promise.all([listServiceReports(sp), customerSelectOptions(), quotationSelectOptions(), serviceLinkOptions()]);
+  const fields = serviceFields(customers, quotations, links.jobs, links.reports);
   const thisYear = new Date().getFullYear();
   return (
     <>
@@ -26,7 +26,7 @@ async function ServicesPageContent({ searchParams }: { searchParams: Promise<{ q
         <div className="toolbar" style={{ justifyContent: "space-between" }}>
           {can.create ? (
             <FormModal trigger="เพิ่ม Service Report" triggerClass="btn primary" triggerStyle={{ height: 46 }} title="เพิ่ม Service Report"
-              fields={fields} action={saveServiceReport} initial={{ date: new Date().toISOString().slice(0, 10), warranty: "UNKNOWN" }} />
+              fields={fields} action={saveServiceReport} initial={{ date: new Date().toISOString().slice(0, 10), warranty: "UNKNOWN", mode: "scan", warrantyTerms: SR_DEFAULT_TERMS }} />
           ) : <span />}
           {/* สำรอง (ส่งออก) ต้องมีสิทธิ์แก้ไข · นำเข้า = เพิ่ม + แก้ไข */}
           {can.edit && (
@@ -44,7 +44,7 @@ async function ServicesPageContent({ searchParams }: { searchParams: Promise<{ q
         <div className="toolbar" style={{ marginTop: 18 }}>
           <SearchBox q={sp.q} style={{ flex: 1.6 }} placeholder="ค้นหารายงาน เครื่อง Serial No. หรือปัญหา" />
           <FilterSelect param="customer" centered width={360} options={[{ value: "", label: "ลูกค้าทั้งหมด" }, ...customers]} />
-          <FilterSelect param="warranty" centered width={172} options={[{ value: "", label: "ประกันทั้งหมด" }, ...WARRANTY_OPTIONS]} />
+          <FilterSelect param="warranty" centered width={172} options={[{ value: "", label: "ประกันทั้งหมด" }, ...WARRANTY_OPTIONS, { value: "SOON", label: "สิ้นสุดภายใน 30 วัน" }]} />
           <FilterSelect param="year" width={96} options={[{ value: "", label: "ทุกปี" }, ...[0, 1, 2].map((i) => ({ value: String(thisYear - i), label: String(thisYear - i) }))]} />
         </div>
         {groups.length === 0 && <div className="card empty">ไม่พบ Service Report</div>}
@@ -64,10 +64,11 @@ async function ServicesPageContent({ searchParams }: { searchParams: Promise<{ q
                       <td>{s.date}</td>
                       <td style={{ maxWidth: 190, lineHeight: 1.6 }}>
                         {s.job}
+                        {s.machine && <span className="sub">Machine: {s.machine}</span>}
                         <span className="sub">Part No.: {s.part || "—"}</span>
                         <span className="sub">Serial No. (Part): {s.serial || "—"}</span>
                       </td>
-                      <td style={{ maxWidth: 160, lineHeight: 1.6 }}>{s.problem}</td>
+                      <td style={{ maxWidth: 160, lineHeight: 1.6 }}>{s.problem}{s.status && <span className="sub">{s.status}</span>}<span className="sub">{s.mode === "digital" ? "รายงานในระบบ" : "ใบสแกน"}</span></td>
                       <td>{s.warranty}{s.wdate && <span className="sub">{s.wdate}</span>}</td>
                       <td>
                         <div className="actions">

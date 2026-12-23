@@ -7,7 +7,22 @@ import type { JobStatus } from "@/lib/control/db";
 import { prisma } from "@/lib/control/db";
 import { s, n, d, fail, ok, prismaError } from "./util";
 
-const STATUSES: JobStatus[] = ["WAITING_PO", "PO_RECEIVED", "IN_PROGRESS", "DELIVERED", "CUSTOMER_SIGNED", "CLOSED"];
+const STATUSES: JobStatus[] = ["WAITING_PO", "PO_RECEIVED", "APPROVED", "IN_PROGRESS", "ORDERING", "WAITING_PARTS", "READY_TO_SHIP", "DELIVERED", "CUSTOMER_SIGNED", "CLOSED"];
+const ymd = (x: Date | null | undefined) => (x ? x.toISOString().slice(0, 10) : null);
+
+/** บันทึกประวัติงาน (สถานะ / กำหนดส่ง / ส่งมอบ) — ไม่ให้การบันทึกประวัติทำให้งานหลักล้ม */
+async function logEvent(jobId: string, kind: "status" | "ship" | "delivery", fromValue: string | null, toValue: string | null, actorEmail?: string | null, note?: string | null) {
+  if (fromValue === toValue && !note) return;
+  try { await prisma.jobEvent.create({ data: { jobId, kind, fromValue, toValue, actorEmail: actorEmail ?? null, note: note ?? null } }); } catch { /* ignore */ }
+}
+
+/** ตรวจกฎตามต้นแบบ: สถานะส่งมอบต้องมีวันที่ส่งจริง · ลูกค้าเซ็นรับต้องมีวันที่รับ · งานที่ปิดแล้วแก้ไม่ได้ */
+function statusRule(status: JobStatus, v: { deliveredAt: Date | null; receivedAt: Date | null; poNumber: string | null }) {
+  if ((status === "DELIVERED" || status === "CUSTOMER_SIGNED") && !v.deliveredAt) return "สถานะนี้ต้องระบุวันที่ส่งจริงก่อน (ใช้ปุ่ม ส่งของ / เซ็นรับ)";
+  if (status === "CUSTOMER_SIGNED" && !v.receivedAt) return "ลูกค้าเซ็นรับแล้ว ต้องระบุวันที่ลูกค้ารับ (ใช้ปุ่ม ส่งของ / เซ็นรับ)";
+  if (status === "PO_RECEIVED" && !v.poNumber) return "ได้รับ PO แล้ว ต้องระบุเลข PO";
+  return null;
+}
 const isId = (v: unknown): v is string => typeof v === "string" && /^[\w-]{1,64}$/.test(v);
 const denied = (a: "create" | "edit" | "delete") => fail(deniedMessage(a));
 const done = () => { revalidatePath("/control-company/jobs"); revalidatePath("/control-company/overview"); };
@@ -30,9 +45,26 @@ export async function saveJob(fd: FormData) {
     title, customerId, status, quotationId: s(fd, "quotationId"), poNumber: s(fd, "poNumber"), poDate: d(fd, "poDate"),
     shipDate: d(fd, "shipDate"), deliveredAt: d(fd, "deliveredAt"), amount,
   };
+  const me = await controlUser(id ? "edit" : "create");
   try {
-    if (id) await prisma.job.update({ where: { id }, data });
-    else await prisma.job.create({ data });
+    const before = id ? await prisma.job.findUnique({ where: { id }, select: { status: true, shipDate: true, receivedAt: true } }) : null;
+    if (id && !before) return fail("ไม่พบงานนี้");
+    if (before?.status === "CLOSED" && status === "CLOSED") return fail("งานนี้ปิดแล้ว แก้ไขไม่ได้ (เปลี่ยนสถานะออกจาก ปิดงาน ก่อนถ้าต้องการแก้)");
+    const rule = statusRule(status, { deliveredAt: data.deliveredAt, receivedAt: before?.receivedAt ?? null, poNumber: data.poNumber });
+    if (rule) return fail(rule);
+    // ใบเสนอราคาต้องเป็นของลูกค้าเดียวกัน · เลข PO ห้ามซ้ำในลูกค้าเดียวกัน
+    if (data.quotationId) {
+      const qt = await prisma.quotation.findUnique({ where: { id: data.quotationId }, select: { customerId: true } });
+      if (!qt) return fail("ไม่พบใบเสนอราคา");
+      if (qt.customerId && qt.customerId !== customerId) return fail("ใบเสนอราคานี้เป็นของลูกค้ารายอื่น");
+    }
+    if (data.poNumber) {
+      const dup = await prisma.job.findFirst({ where: { customerId, poNumber: data.poNumber, ...(id ? { id: { not: id } } : {}) }, select: { title: true } });
+      if (dup) return fail(`เลข PO ${data.poNumber} ของลูกค้านี้มีอยู่แล้วในงาน "${dup.title}"`);
+    }
+    const saved = id ? await prisma.job.update({ where: { id }, data }) : await prisma.job.create({ data });
+    await logEvent(saved.id, "status", before?.status ?? null, status, me?.email);
+    await logEvent(saved.id, "ship", ymd(before?.shipDate), ymd(data.shipDate), me?.email);
   } catch (e) { return prismaError(e); }
   done();
   return ok();
@@ -42,7 +74,15 @@ export async function updateJobStatus(id: string, status: string) {
   if (!(await controlUser("edit"))) return denied("edit");
   if (!isId(id)) return fail("ไม่พบงานนี้");
   if (!STATUSES.includes(status as JobStatus)) return fail("สถานะไม่ถูกต้อง");
-  try { await prisma.job.update({ where: { id }, data: { status: status as JobStatus } }); } catch (e) { return prismaError(e); }
+  const me = await controlUser("edit");
+  try {
+    const j = await prisma.job.findUnique({ where: { id }, select: { status: true, deliveredAt: true, receivedAt: true, poNumber: true } });
+    if (!j) return fail("ไม่พบงานนี้");
+    const rule = statusRule(status as JobStatus, j);
+    if (rule) return fail(rule);
+    await prisma.job.update({ where: { id }, data: { status: status as JobStatus } });
+    await logEvent(id, "status", j.status, status, me?.email);
+  } catch (e) { return prismaError(e); }
   done();
   return ok();
 }
@@ -64,9 +104,52 @@ export async function deleteJob(id: string) {
 export async function closeJob(id: string) {
   if (!(await controlUser("edit"))) return denied("edit");
   if (!isId(id)) return fail("ไม่พบงานนี้");
-  try { await prisma.job.update({ where: { id }, data: { status: "CLOSED" } }); } catch (e) { return prismaError(e); }
+  const me = await controlUser("edit");
+  try {
+    const j = await prisma.job.findUnique({ where: { id }, select: { status: true } });
+    if (!j) return fail("ไม่พบงานนี้");
+    if (j.status === "CLOSED") return fail("งานนี้ปิดแล้ว");
+    await prisma.job.update({ where: { id }, data: { status: "CLOSED" } });
+    await logEvent(id, "status", j.status, "CLOSED", me?.email, "ปิดงานจากหน้าตรวจขั้นตอน");
+  } catch (e) { return prismaError(e); }
   done();
   return ok("ปิดงานแล้ว");
+}
+
+/** ส่งของ / ลูกค้าเซ็นรับ (ตามต้นแบบ): บันทึกข้อมูลส่งมอบ + เปลี่ยนสถานะงาน + ผูก Service Report — ไม่ปิดงานหรือแตะยอดเงิน */
+export async function saveDelivery(fd: FormData) {
+  const me = await controlUser("edit");
+  if (!me) return denied("edit");
+  const id = s(fd, "id");
+  if (!isId(id)) return fail("ไม่พบงานนี้");
+  const stage = s(fd, "stage");
+  if (!stage || !["PREPARE", "DELIVERED", "CUSTOMER_SIGNED"].includes(stage)) return fail("กรุณาเลือกสถานะการส่ง");
+  const deliveredAt = d(fd, "deliveredAt"), receivedAt = d(fd, "receivedAt");
+  const receiver = s(fd, "receiver"), deliveryNumber = s(fd, "deliveryNumber"), deliveryNote = s(fd, "deliveryNote");
+  const serviceReportId = s(fd, "serviceReportId");
+  if ((receiver?.length ?? 0) > 200 || (deliveryNumber?.length ?? 0) > 100 || (deliveryNote?.length ?? 0) > 2000) return fail("ข้อความยาวเกินไป");
+  if (stage !== "PREPARE" && !deliveredAt) return fail("กรุณาระบุวันที่ส่งจริง");
+  if (stage === "CUSTOMER_SIGNED" && !receivedAt) return fail("กรุณาระบุวันที่ลูกค้ารับ");
+  if (stage === "CUSTOMER_SIGNED" && !receiver) return fail("กรุณาระบุชื่อผู้รับ");
+  if (deliveredAt && receivedAt && receivedAt < deliveredAt) return fail("วันที่ลูกค้ารับต้องไม่ก่อนวันที่ส่ง");
+  try {
+    const j = await prisma.job.findUnique({ where: { id }, select: { status: true, customerId: true } });
+    if (!j) return fail("ไม่พบงานนี้");
+    if (j.status === "CLOSED") return fail("งานนี้ปิดแล้ว แก้ไขไม่ได้");
+    if (serviceReportId) {
+      if (!isId(serviceReportId)) return fail("ไม่พบ Service Report");
+      const sr = await prisma.serviceReport.findUnique({ where: { id: serviceReportId }, select: { customerId: true } });
+      if (!sr || sr.customerId !== j.customerId) return fail("Service Report ต้องเป็นของลูกค้าเดียวกับงาน");
+    }
+    const status: JobStatus = stage === "PREPARE" ? (j.status === "DELIVERED" || j.status === "CUSTOMER_SIGNED" ? "READY_TO_SHIP" : j.status) : (stage as JobStatus);
+    await prisma.job.update({ where: { id }, data: { status, deliveredAt, receivedAt, receiver, deliveryNumber, deliveryNote } });
+    if (serviceReportId) await prisma.serviceReport.update({ where: { id: serviceReportId }, data: { jobId: id } });
+    await logEvent(id, "delivery", null, stage, me.email, [deliveryNumber, receiver, deliveryNote].filter(Boolean).join(" · ") || null);
+    await logEvent(id, "status", j.status, status, me.email);
+  } catch (e) { return prismaError(e); }
+  done();
+  revalidatePath("/control-company/services");
+  return ok("บันทึกการส่งมอบแล้ว");
 }
 
 /** ล้างงานทดลอง: งานที่ยังรอ PO ไม่มีเลข PO และไม่มีเอกสารผูก */

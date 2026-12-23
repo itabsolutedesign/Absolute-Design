@@ -1,13 +1,13 @@
 import { Suspense } from "react";
 import { controlPerms } from "@/lib/control/session";
 import { connection } from "next/server";
-import { listJobs, unlinkedDocumentSummary, customerSelectOptions, quotationSelectOptions } from "@/lib/control/queries";
+import { listJobs, unlinkedDocumentSummary, customerSelectOptions, quotationSelectOptions, serviceReportOptionsByCustomer } from "@/lib/control/queries";
 import { PageHead, SearchBox, fmt } from "@/components/control/ui";
 import FormModal from "@/components/control/actions/FormModal";
 import FilterSelect from "@/components/control/actions/FilterSelect";
 import { ActionButton, StatusSelect, ViewModal } from "@/components/control/actions/ActionMenu";
-import { jobFields, JOB_STATUS_OPTIONS } from "@/lib/control/forms";
-import { saveJob, updateJobStatus, deleteJob, closeJob, purgeTrialJobs, autoLinkDocuments } from "@/lib/control/actions/jobs";
+import { jobFields, deliveryFields, JOB_STATUS_OPTIONS } from "@/lib/control/forms";
+import { saveJob, saveDelivery, updateJobStatus, deleteJob, closeJob, purgeTrialJobs, autoLinkDocuments } from "@/lib/control/actions/jobs";
 
 export const metadata = { title: "งานและ PO" };
 
@@ -21,8 +21,8 @@ async function JobsPageContent({ searchParams }: { searchParams: Promise<{ q?: s
   const can = await controlPerms();
   if (!can.view) return null; // ไม่มีสิทธิ์ → ไม่ดึงข้อมูล (layout แสดงข้อความแจ้ง)
   const { q, view } = await searchParams;
-  const [jobs, allJobs, unlinked, customers, quotations] = await Promise.all([
-    listJobs({ q, view }), listJobs({ view: "all" }), unlinkedDocumentSummary(), customerSelectOptions(), quotationSelectOptions(),
+  const [jobs, allJobs, unlinked, customers, quotations, reportsBy] = await Promise.all([
+    listJobs({ q, view }), listJobs({ view: "all" }), unlinkedDocumentSummary(), customerSelectOptions(), quotationSelectOptions(), serviceReportOptionsByCustomer(),
   ]);
   const fields = jobFields(customers, quotations);
   const readyToClose = allJobs.filter((j) => j.status !== "CLOSED");
@@ -65,13 +65,15 @@ async function JobsPageContent({ searchParams }: { searchParams: Promise<{ q?: s
           </ViewModal>
           <ViewModal trigger="เอกสารและยอดเงินตามงาน" title="เอกสารและยอดเงินตามงาน" className="btn" width={900}>
             <table className="mini">
-              <thead><tr><th>งาน</th><th className="r">มูลค่างาน</th><th className="r">ออกใบกำกับ</th><th className="r">รับชำระ</th><th className="r">ค่าใช้จ่าย/ซื้อ</th><th className="r">คงค้างรับ</th></tr></thead>
+              <thead><tr><th>งาน</th><th className="r">มูลค่างาน</th><th className="r">ออกใบกำกับ</th><th className="r">รับชำระ</th><th className="r">ต้นทุน</th><th className="r">กำไรขั้นต้น</th><th className="r">คงค้างรับ</th></tr></thead>
               <tbody>
                 {allJobs.map((j) => (
                   <tr key={j.id}>
                     <td>{j.title}<div className="small muted">{j.po}</div></td>
                     <td className="r">{fmt(j.amount)}</td><td className="r">{fmt(j.invoiced)}</td><td className="r">{fmt(j.received)}</td>
-                    <td className="r">{fmt(j.expense)}</td><td className="r">{fmt(Math.max(0, j.invoiced - j.received))}</td>
+                    <td className="r">{fmt(j.cost)}</td>
+                    <td className="r" style={{ color: j.margin < 0 ? "var(--danger, #c0392b)" : undefined }}>{fmt(j.margin)}<div className="small muted">{j.marginPct.toFixed(1)}%</div></td>
+                    <td className="r">{fmt(Math.max(0, j.invoiced - j.received))}</td>
                   </tr>
                 ))}
               </tbody>
@@ -130,6 +132,11 @@ async function JobsPageContent({ searchParams }: { searchParams: Promise<{ q?: s
                         <dt>จัดส่ง / ส่งมอบ</dt><dd>{j.ship} · {j.deliver}</dd>
                         <dt>มูลค่างาน</dt><dd>{fmt(j.amount)}</dd>
                         <dt>ออกใบกำกับ / รับชำระ</dt><dd>{fmt(j.invoiced)} / {fmt(j.received)}</dd>
+                        <dt>ต้นทุน / กำไรขั้นต้น</dt><dd>{fmt(j.cost)} / {fmt(j.margin)} ({j.marginPct.toFixed(1)}%)</dd>
+                        <dt>เลขใบส่งของ</dt><dd>{j.delivery.number ?? "—"}</dd>
+                        <dt>ลูกค้ารับ</dt><dd>{j.delivery.receivedAt ?? "—"}{j.delivery.receiver ? ` · ${j.delivery.receiver}` : ""}</dd>
+                        <dt>Service Report</dt><dd>{j.delivery.reports.join(", ") || "—"}</dd>
+                        {j.delivery.note && <><dt>หมายเหตุส่งมอบ</dt><dd>{j.delivery.note}</dd></>}
                       </dl>
                       <h4 style={{ margin: "20px 0 0" }}>เอกสารที่ผูกกับงาน</h4>
                       <table className="mini">
@@ -139,9 +146,18 @@ async function JobsPageContent({ searchParams }: { searchParams: Promise<{ q?: s
                           {j.docs.map((x) => <tr key={x.id}><td>{KIND_LABEL[x.kind]}</td><td>{x.number}</td><td>{x.date}</td><td className="r">{fmt(x.total)}</td><td>{x.status}</td></tr>)}
                         </tbody>
                       </table>
+                      <h4 style={{ margin: "20px 0 0" }}>ประวัติงาน</h4>
+                      <table className="mini">
+                        <thead><tr><th>เวลา</th><th>เรื่อง</th><th>จาก</th><th>เป็น</th><th>หมายเหตุ / โดย</th></tr></thead>
+                        <tbody>
+                          {j.events.length === 0 && <tr><td colSpan={5} className="muted">ยังไม่มีประวัติ (เริ่มบันทึกตั้งแต่การแก้ไขครั้งถัดไป)</td></tr>}
+                          {j.events.map((e) => <tr key={e.id}><td>{e.at}</td><td>{e.kind}</td><td>{e.from}</td><td>{e.to}</td><td>{e.note}<div className="small muted">{e.by}</div></td></tr>)}
+                        </tbody>
+                      </table>
                       {(can.edit || can.delete) && (
                         <div style={{ display: "flex", gap: 10, marginTop: 18 }}>
-                          {can.edit && <FormModal trigger="แก้ไขงาน" triggerClass="btn" title="แก้ไขงาน" fields={fields} action={saveJob} hidden={{ id: j.id }} initial={j.raw} />}
+                          {can.edit && j.status !== "CLOSED" && <FormModal trigger="แก้ไขงาน" triggerClass="btn" title="แก้ไขงาน" fields={fields} action={saveJob} hidden={{ id: j.id }} initial={j.raw} />}
+                          {can.edit && j.status !== "CLOSED" && <FormModal trigger="ส่งของ / เซ็นรับ" triggerClass="btn" title={`ส่งของ / เซ็นรับ — ${j.title}`} fields={deliveryFields(reportsBy[j.customerId] ?? [])} action={saveDelivery} hidden={{ id: j.id }} initial={j.deliveryRaw} />}
                           {can.delete && <ActionButton label="ลบงาน" className="btn danger" danger run={deleteJob.bind(null, j.id)} confirm={`ลบงาน "${j.title}"? ลบแล้วกู้คืนไม่ได้`} />}
                         </div>
                       )}

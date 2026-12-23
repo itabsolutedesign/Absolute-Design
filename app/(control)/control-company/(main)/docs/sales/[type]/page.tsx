@@ -4,8 +4,9 @@ import { connection } from "next/server";
 import { notFound } from "next/navigation";
 import DocTable from "@/components/control/docs/DocTable";
 import { listDocuments, customerSelectOptions, jobSelectOptions } from "@/lib/control/queries";
-import { documentFields, DOC_STATUS_OPTIONS } from "@/lib/control/forms";
-import { saveDocument, setDocumentStatus, deleteDocument, duplicateDocument, issueReceipt } from "@/lib/control/actions/documents";
+import { documentFields, docStatusOptions } from "@/lib/control/forms";
+import { saveDocument, setDocumentStatus, deleteDocument, duplicateDocument, issueReceipt, createDocumentFrom } from "@/lib/control/actions/documents";
+import { DOC_FLOWS } from "@/lib/control/doc-flows";
 import { SALES, KIND } from "../../nav";
 
 
@@ -22,13 +23,16 @@ async function PageContent({ params, searchParams }: { params: Promise<{ type: s
   const kind = KIND[type];
   const [{ rows, total, page, pages, sum }, parties, jobs] = await Promise.all([listDocuments(kind, sp), customerSelectOptions(), jobSelectOptions()]);
   return (
-    <DocTable title={title} crumb="เอกสารขาย" kind={kind} rows={rows} statuses={DOC_STATUS_OPTIONS.sales}
+    <DocTable title={title} crumb="เอกสารขาย" kind={kind} rows={rows} statuses={docStatusOptions(kind)}
       count={total} page={page} pages={pages} sum={sum} query={sp}
       fields={documentFields("sales", kind, parties, jobs)} save={saveDocument.bind(null, kind)}
       setStatus={setDocumentStatus} remove={deleteDocument} duplicate={duplicateDocument}
       can={{ create: can.create, edit: can.edit, delete: can.delete }}
-      extraMenu={(r) => kind === "TAX_INVOICE" && can.create && can.edit && r.status !== "RECEIPT_ISSUED" && r.status !== "PAID" && r.status !== "CANCELLED"
-        ? [{ label: "ออกใบเสร็จรับเงิน", run: issueReceipt.bind(null, r.id), confirm: `ออกใบเสร็จรับเงินสำหรับ ${r.no}?` }] : []} />
+      extraMenu={(r) => [
+        ...(kind === "TAX_INVOICE" && can.create && can.edit && r.status !== "RECEIPT_ISSUED" && r.status !== "PAID" && r.status !== "CANCELLED"
+          ? [{ label: "ออกใบเสร็จรับเงิน", run: issueReceipt.bind(null, r.id), confirm: `ออกใบเสร็จรับเงินสำหรับ ${r.no}?` }] : []),
+        ...(can.create && r.status !== "CANCELLED" && r.status !== "REJECTED" ? (DOC_FLOWS[kind] ?? []).map((f) => ({ label: f.label, run: createDocumentFrom.bind(null, r.id, f.kind), confirm: `${f.label}จาก ${r.no}?` })) : []),
+      ]} />
   );
 }
 

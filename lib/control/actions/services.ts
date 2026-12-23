@@ -7,6 +7,21 @@ import { prisma } from "@/lib/control/db";
 import { UserFacingError } from "@/lib/control/errors";
 import { dateOf, field, optDate, optId, optText } from "@/lib/control/validate";
 import { fail, ok, prismaError } from "./util";
+import { SR_CASE_TYPES, SR_DURATION_UNITS, SR_MACHINE_STATUS, SR_SERVICE_TYPES } from "@/lib/control/forms";
+
+const vals = (xs: { value: string }[]) => xs.map((x) => x.value);
+/** จังหวัดจากที่อยู่ลูกค้า (ตามต้นแบบ: สถานที่ว่าง = จังหวัด) */
+function provinceOf(address: string | null | undefined) {
+  if (!address) return null;
+  const m = address.match(/(?:จ\.|จังหวัด)\s*([^\s\d,]+)/) ?? address.match(/(กรุงเทพ(?:มหานคร|ฯ)?)/);
+  return m ? m[1] : null;
+}
+function addMonths(d: Date, months: number) {
+  const x = new Date(d);
+  x.setUTCMonth(x.getUTCMonth() + months);
+  x.setUTCDate(x.getUTCDate() - 1);
+  return x;
+}
 
 const W: WarrantyStatus[] = ["UNKNOWN", "IN_WARRANTY", "EXPIRED"];
 const NUMBER_RE = /^[\w./-]{1,40}$/;
@@ -48,22 +63,86 @@ export async function saveServiceReport(fd: FormData) {
       warranty: field(fd, "warranty")?.trim() || "UNKNOWN",
       warrantyUntil: optDate(field(fd, "warrantyUntil")?.trim(), "วันที่สิ้นสุดประกัน"),
       number: optText(field(fd, "number"), "เลข Report", 40),
+      mode: field(fd, "mode")?.trim() === "digital" ? "digital" : "scan",
+      machineName: optText(field(fd, "machineName"), "Machine Name", 200),
+      machineSerial: optText(field(fd, "machineSerial"), "Machine Serial", 100),
+      machineType: optText(field(fd, "machineType"), "Machine Type", 100),
+      location: optText(field(fd, "location"), "สถานที่", 200),
+      engineer: optText(field(fd, "engineer"), "Engineer", 100),
+      durationValue: optText(field(fd, "durationValue"), "ระยะเวลาทำงาน", 20),
+      durationUnit: optText(field(fd, "durationUnit"), "หน่วย", 10),
+      machineStatus: optText(field(fd, "machineStatus"), "สถานะเครื่อง", 100),
+      serviceType: optText(field(fd, "serviceType"), "ประเภทงานบริการ", 50),
+      caseType: optText(field(fd, "caseType"), "ประเภทเคส", 50),
+      jobId: optId(field(fd, "jobId")?.trim(), "งาน"),
+      previousReportId: optId(field(fd, "previousReportId")?.trim(), "Report ก่อนหน้า"),
+      work: optText(field(fd, "work"), "รายละเอียดการบริการ", 10000),
+      recommendation: optText(field(fd, "recommendation"), "ข้อแนะนำ", 5000),
+      warrantyStart: optDate(field(fd, "warrantyStart")?.trim(), "วันเริ่มประกัน"),
+      warrantyMonths: optText(field(fd, "warrantyMonths"), "ระยะประกัน", 3),
+      warrantyTerms: optText(field(fd, "warrantyTerms"), "เงื่อนไขการรับประกัน", 3000),
+      printWarranty: !!field(fd, "printWarranty"),
       ...reportText({ jobTitle: field(fd, "jobTitle"), partNo: field(fd, "partNo"), serialNo: field(fd, "serialNo"), problem: field(fd, "problem") }),
     };
   } catch (e) {
     if (e instanceof UserFacingError) return fail(e.message);
     return prismaError(e);
   }
-  const { id, date, customerId, quotationId, jobTitle, warrantyUntil } = input;
-  if (!jobTitle) return fail("กรุณากรอกงาน / เครื่องจักร / อะไหล่");
-  const warranty = input.warranty as WarrantyStatus;
+  const { id, date, customerId, quotationId, jobTitle, jobId, previousReportId } = input;
+  if (!jobTitle) return fail("กรุณากรอกชื่องาน");
+  let warranty = input.warranty as WarrantyStatus;
   if (!W.includes(warranty)) return fail("สถานะประกันไม่ถูกต้อง");
+  // ตัวเลือกต้องอยู่ในรายการ
+  if (input.durationUnit && !vals(SR_DURATION_UNITS).includes(input.durationUnit)) return fail("หน่วยระยะเวลาไม่ถูกต้อง");
+  if (input.machineStatus && !vals(SR_MACHINE_STATUS).includes(input.machineStatus)) return fail("สถานะเครื่องไม่ถูกต้อง");
+  if (input.serviceType && !vals(SR_SERVICE_TYPES).includes(input.serviceType)) return fail("ประเภทงานบริการไม่ถูกต้อง");
+  if (input.caseType && !vals(SR_CASE_TYPES).includes(input.caseType)) return fail("ประเภทเคสไม่ถูกต้อง");
+  const dv = input.durationValue ? Number(input.durationValue) : null;
+  if (dv != null && (!Number.isFinite(dv) || dv <= 0 || dv > 100000)) return fail("ระยะเวลาทำงานต้องเป็นตัวเลขมากกว่า 0");
+  if (dv != null && !input.durationUnit) return fail("กรุณาเลือกหน่วยของระยะเวลาทำงาน");
+  const duration = dv != null ? `${dv} ${input.durationUnit}` : null;
+  if (input.mode === "digital" && !input.work) return fail("รูปแบบ สร้างรายงานในระบบ ต้องกรอกรายละเอียดการตรวจ / บริการ");
+  // ประกัน: เริ่ม + ระยะ → วันสิ้นสุด · สถานะคำนวณจากวันนี้
+  const months = input.warrantyMonths ? Number(input.warrantyMonths) : null;
+  if (months != null && ![3, 6, 12].includes(months)) return fail("ระยะประกันต้องเป็น 3, 6 หรือ 12 เดือน");
+  if (months && !input.warrantyStart) return fail("กรุณาระบุวันเริ่มประกัน");
+  const warrantyUntil = months && input.warrantyStart ? addMonths(input.warrantyStart, months) : input.warrantyUntil;
+  if (input.warrantyStart && warrantyUntil && warrantyUntil < input.warrantyStart) return fail("วันสิ้นสุดประกันต้องไม่ก่อนวันเริ่ม");
+  if (warrantyUntil && (input.warrantyStart || months)) warranty = warrantyUntil >= new Date(new Date().toISOString().slice(0, 10)) ? "IN_WARRANTY" : "EXPIRED";
   if (warranty === "IN_WARRANTY" && !warrantyUntil) return fail("กรุณาระบุวันที่สิ้นสุดประกัน");
+  // ใบเสนอราคา / งาน / Report ก่อนหน้า ต้องเป็นของลูกค้าเดียวกัน
+  let location = input.location;
+  try {
+    const [cust, qt, job, prev] = await Promise.all([
+      prisma.customer.findUnique({ where: { id: customerId }, select: { address: true } }),
+      quotationId ? prisma.quotation.findUnique({ where: { id: quotationId }, select: { customerId: true } }) : null,
+      jobId ? prisma.job.findUnique({ where: { id: jobId }, select: { customerId: true } }) : null,
+      previousReportId ? prisma.serviceReport.findUnique({ where: { id: previousReportId }, select: { customerId: true, previousReportId: true } }) : null,
+    ]);
+    if (!cust) return fail("ไม่พบลูกค้า");
+    if (quotationId && (!qt || (qt.customerId && qt.customerId !== customerId))) return fail("ใบเสนอราคาต้องเป็นของลูกค้าเดียวกัน");
+    if (jobId && (!job || job.customerId !== customerId)) return fail("งาน / PO ต้องเป็นของลูกค้าเดียวกัน");
+    if (previousReportId) {
+      if (previousReportId === id) return fail("เลือก Report ตัวเองเป็น Report ก่อนหน้าไม่ได้");
+      if (!prev || prev.customerId !== customerId) return fail("Report ก่อนหน้าต้องเป็นของลูกค้าเดียวกัน");
+      // กันวนซ้ำ: เดินย้อนสายก่อนหน้าไม่เกิน 50 ขั้น
+      let cur = prev.previousReportId, hops = 0;
+      while (cur && hops++ < 50) {
+        if (cur === id) return fail("Report ก่อนหน้าทำให้เกิดการอ้างอิงวนซ้ำ");
+        cur = (await prisma.serviceReport.findUnique({ where: { id: cur }, select: { previousReportId: true } }))?.previousReportId ?? null;
+      }
+    }
+    location ??= provinceOf(cust.address);
+  } catch (e) { return prismaError(e); }
   if (input.number && !NUMBER_RE.test(input.number)) return fail("เลข Report ไม่ถูกต้อง");
   const number = input.number ?? (id ? null : await nextNumber(date));
   const data = {
     ...(number ? { number } : {}), date, customerId, quotationId, jobTitle,
     partNo: input.partNo, serialNo: input.serialNo, problem: input.problem, warranty, warrantyUntil,
+    mode: input.mode, machineName: input.machineName, machineSerial: input.machineSerial, machineType: input.machineType,
+    location, engineer: input.engineer, duration, machineStatus: input.machineStatus, serviceType: input.serviceType,
+    caseType: input.caseType, jobId, previousReportId, work: input.work, recommendation: input.recommendation,
+    warrantyStart: input.warrantyStart, warrantyMonths: months, warrantyTerms: input.warrantyTerms, printWarranty: input.printWarranty,
   };
   try {
     if (id) await prisma.serviceReport.update({ where: { id }, data });
@@ -78,6 +157,8 @@ export async function deleteServiceReport(id: string) {
   if (!me) return fail(deniedMessage("delete"));
   if (typeof id !== "string" || !/^[\w-]{1,64}$/.test(id)) return fail("ไม่พบรายการนี้");
   try {
+    const refs = await prisma.serviceReport.count({ where: { previousReportId: id } });
+    if (refs) return fail(`ลบไม่ได้ มี Report อื่น ${refs} ใบอ้างอิงเป็น Report ก่อนหน้า`);
     await prisma.file.updateMany({ where: { serviceReportId: id }, data: { serviceReportId: null } });
     const r = await prisma.serviceReport.delete({ where: { id }, select: { number: true } });
     await audit("control.service.delete", { actor: { id: me.id, email: me.email }, target: id, detail: { number: r.number } });

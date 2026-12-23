@@ -4,8 +4,9 @@ import { connection } from "next/server";
 import { notFound } from "next/navigation";
 import DocTable from "@/components/control/docs/DocTable";
 import { listDocuments, supplierOptions, jobSelectOptions } from "@/lib/control/queries";
-import { documentFields, DOC_STATUS_OPTIONS } from "@/lib/control/forms";
-import { saveDocument, setDocumentStatus, deleteDocument, duplicateDocument, issueReceipt } from "@/lib/control/actions/documents";
+import { documentFields, docStatusOptions } from "@/lib/control/forms";
+import { saveDocument, setDocumentStatus, deleteDocument, duplicateDocument, createDocumentFrom } from "@/lib/control/actions/documents";
+import { DOC_FLOWS } from "@/lib/control/doc-flows";
 import { BUY, KIND } from "../../nav";
 
 
@@ -22,13 +23,12 @@ async function PageContent({ params, searchParams }: { params: Promise<{ type: s
   const kind = KIND[type];
   const [{ rows, total, page, pages, sum }, parties, jobs] = await Promise.all([listDocuments(kind, sp), supplierOptions(), jobSelectOptions()]);
   return (
-    <DocTable title={title} crumb="เอกสารซื้อ" kind={kind} partyLabel="ชื่อผู้จำหน่าย / โปรเจ็ค" rows={rows} statuses={DOC_STATUS_OPTIONS.buy}
+    <DocTable title={title} crumb="เอกสารซื้อ" kind={kind} partyLabel="ชื่อผู้จำหน่าย / โปรเจ็ค" rows={rows} statuses={docStatusOptions(kind)}
       count={total} page={page} pages={pages} sum={sum} query={sp}
       fields={documentFields("buy", kind, parties, jobs)} save={saveDocument.bind(null, kind)}
       setStatus={setDocumentStatus} remove={deleteDocument} duplicate={duplicateDocument}
       can={{ create: can.create, edit: can.edit, delete: can.delete }}
-      extraMenu={(r) => kind === "TAX_INVOICE" && r.status !== "RECEIPT_ISSUED" && r.status !== "PAID" && r.status !== "CANCELLED"
-        ? [{ label: "ออกใบเสร็จรับเงิน", run: issueReceipt.bind(null, r.id), confirm: `ออกใบเสร็จรับเงินสำหรับ ${r.no}?` }] : []} />
+      extraMenu={(r) => [...(can.create && r.status !== "CANCELLED" && r.status !== "REJECTED" ? (DOC_FLOWS[kind] ?? []).map((f) => ({ label: f.label, run: createDocumentFrom.bind(null, r.id, f.kind), confirm: `${f.label}จาก ${r.no}?` })) : [])]} />
   );
 }
 

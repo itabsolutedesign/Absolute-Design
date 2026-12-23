@@ -3,6 +3,7 @@ import { productImageUrl } from "@/lib/control/product-images";
 // (โปรเจกต์ไม่ได้ติดตั้งแพ็กเกจ server-only จึงใช้ข้อตกลงนี้แทน: ไฟล์นี้เข้าถึงฐานข้อมูลโดยตรง)
 import type { DocKind, DocStatus, JobStatus, Prisma, WarrantyStatus } from "@/lib/control/db";
 import { prisma } from "@/lib/control/db";
+import { docStatusLabel } from "@/lib/control/forms";
 
 // ---------------------------------------------------------------- helpers
 export const num = (v: Prisma.Decimal | number | null | undefined) => (v == null ? 0 : Number(v));
@@ -27,7 +28,7 @@ const text = (v: unknown, max = 200) => (typeof v === "string" && v.trim() ? v.t
 /** ค่าที่อยู่ในรายการที่อนุญาตเท่านั้น */
 const pick = <T extends string>(v: unknown, allowed: readonly T[]): T | undefined => (allowed as readonly unknown[]).includes(v) ? (v as T) : undefined;
 const isId = (v: unknown): v is string => typeof v === "string" && /^[\w-]{1,64}$/.test(v);
-const DOC_STATUSES: readonly DocStatus[] = ["DRAFT", "PENDING", "AWAITING_APPROVAL", "APPROVED", "RECEIPT_ISSUED", "PAID", "RECEIVED", "ISSUED", "CANCELLED"];
+const DOC_STATUSES: readonly DocStatus[] = ["DRAFT", "PENDING", "AWAITING_APPROVAL", "APPROVED", "RECEIPT_ISSUED", "PAID", "RECEIVED", "ISSUED", "AWAITING_PAYMENT", "REJECTED", "CANCELLED"];
 const DOC_SOURCES = ["COMPANY_CONTROL", "FLOWACCOUNT"] as const;
 const WARRANTIES: readonly WarrantyStatus[] = ["UNKNOWN", "IN_WARRANTY", "EXPIRED"];
 
@@ -35,14 +36,15 @@ const WARRANTIES: readonly WarrantyStatus[] = ["UNKNOWN", "IN_WARRANTY", "EXPIRE
 export const DOC_STATUS_LABEL: Record<DocStatus, string> = {
   DRAFT: "ฉบับร่าง", PENDING: "รอดำเนินการ", AWAITING_APPROVAL: "รออนุมัติ", APPROVED: "ดำเนินการแล้ว",
   RECEIPT_ISSUED: "เปิดใบเสร็จแล้ว", PAID: "ชำระเงินแล้ว", RECEIVED: "รับสินค้าแล้ว", ISSUED: "ออกแล้ว", CANCELLED: "ยกเลิก",
+  AWAITING_PAYMENT: "รอชำระเงิน", REJECTED: "ไม่อนุมัติ",
 };
-export const WHT_STATUS_LABEL: Partial<Record<DocStatus, string>> = { PENDING: "รอดำเนินการ", ISSUED: "ดำเนินการแล้ว", CANCELLED: "ยกเลิก" };
 export const docTone = (s: DocStatus): "green" | "gray" | "amber" =>
-  s === "PENDING" ? "amber" : s === "AWAITING_APPROVAL" || s === "DRAFT" || s === "CANCELLED" ? "gray" : "green";
+  s === "PENDING" || s === "AWAITING_PAYMENT" ? "amber" : s === "AWAITING_APPROVAL" || s === "DRAFT" || s === "CANCELLED" || s === "REJECTED" ? "gray" : "green";
 
 export const JOB_STATUS_LABEL: Record<JobStatus, string> = {
   WAITING_PO: "รอ PO", PO_RECEIVED: "ได้รับ PO แล้ว", IN_PROGRESS: "กำลังดำเนินการ",
-  DELIVERED: "ส่งมอบแล้ว", CUSTOMER_SIGNED: "ลูกค้าเซ็นรับแล้ว", CLOSED: "ปิดงาน",
+  DELIVERED: "จัดส่งแล้ว", CUSTOMER_SIGNED: "ลูกค้าเซ็นรับแล้ว", CLOSED: "ปิดงาน",
+  APPROVED: "ลูกค้าอนุมัติแล้ว (รอ PO)", ORDERING: "สั่งซื้อของ", WAITING_PARTS: "รอของ", READY_TO_SHIP: "รับสินค้าแล้วรอจัดส่ง",
 };
 export const WARRANTY_LABEL: Record<WarrantyStatus, string> = {
   UNKNOWN: "ยังไม่ระบุประกัน", IN_WARRANTY: "อยู่ในประกัน", EXPIRED: "หมดประกัน",
@@ -122,9 +124,10 @@ export async function listServiceReports({ q: qIn, customer: customerIn, warrant
   const warranty = pick(warrantyIn, WARRANTIES);
   const y = Number(year);
   const where: Prisma.CcServiceReportWhereInput = {
-    ...(q ? { OR: [{ number: { contains: q, mode: "insensitive" } }, { jobTitle: { contains: q, mode: "insensitive" } }, { serialNo: { contains: q, mode: "insensitive" } }, { problem: { contains: q, mode: "insensitive" } }] } : {}),
+    ...(q ? { OR: [{ number: { contains: q, mode: "insensitive" } }, { jobTitle: { contains: q, mode: "insensitive" } }, { serialNo: { contains: q, mode: "insensitive" } }, { problem: { contains: q, mode: "insensitive" } }, { machineName: { contains: q, mode: "insensitive" } }, { machineSerial: { contains: q, mode: "insensitive" } }, { partNo: { contains: q, mode: "insensitive" } }] } : {}),
     ...(customer ? { customerId: customer } : {}),
     ...(warranty ? { warranty } : {}),
+    ...(warrantyIn === "SOON" ? { warrantyUntil: { gte: new Date(new Date().toISOString().slice(0, 10)), lte: new Date(Date.now() + 30 * 864e5) } } : {}),
     ...(Number.isInteger(y) && y >= 1990 && y <= 2200 ? { date: { gte: new Date(Date.UTC(y, 0, 1)), lte: new Date(Date.UTC(y, 11, 31)) } } : {}),
   };
   const rows = await prisma.serviceReport.findMany({
@@ -145,14 +148,20 @@ export async function listServiceReports({ q: qIn, customer: customerIn, warrant
       raw: {
         number: s.number, date: iso(s.date), customerId: s.customerId, quotationId: s.quotationId, jobTitle: s.jobTitle, partNo: s.partNo,
         serialNo: s.serialNo, problem: s.problem, warranty: s.warranty, warrantyUntil: s.warrantyUntil ? iso(s.warrantyUntil) : null,
+        mode: s.mode, machineName: s.machineName, machineSerial: s.machineSerial, machineType: s.machineType, location: s.location,
+        engineer: s.engineer, durationValue: s.duration ? s.duration.split(" ")[0] : null, durationUnit: s.duration ? s.duration.split(" ").slice(1).join(" ") : null,
+        machineStatus: s.machineStatus, serviceType: s.serviceType, caseType: s.caseType, jobId: s.jobId, previousReportId: s.previousReportId,
+        work: s.work, recommendation: s.recommendation, warrantyStart: s.warrantyStart ? iso(s.warrantyStart) : null,
+        warrantyMonths: s.warrantyMonths == null ? null : String(s.warrantyMonths), warrantyTerms: s.warrantyTerms, printWarranty: s.printWarranty,
       },
+      machine: [s.machineName, s.machineSerial].filter(Boolean).join(" · "), mode: s.mode, status: s.machineStatus ?? "",
     })),
   }));
 }
 
 export async function getServiceReport(id: string) {
   if (!isId(id)) return null;
-  return prisma.serviceReport.findUnique({ where: { id }, include: { customer: true, quotation: { select: { number: true } }, files: { select: { name: true } } } });
+  return prisma.serviceReport.findUnique({ where: { id }, include: { customer: true, quotation: { select: { number: true } }, job: { select: { title: true, poNumber: true } }, files: { select: { name: true } } } });
 }
 
 // ---------------------------------------------------------------- jobs
@@ -167,11 +176,16 @@ export async function listJobs({ q: qIn, view }: { q?: string; view?: string }) 
     include: {
       customer: { select: { name: true } }, quotation: { select: { number: true, beforeVat: true } },
       documents: { select: { id: true, kind: true, number: true, date: true, total: true, subtotal: true, status: true }, orderBy: { date: "asc" } },
+      events: { orderBy: { at: "desc" }, take: 30 },
+      serviceReports: { select: { id: true, number: true } },
     },
   });
   return rows.map((j) => {
     const sumKind = (k: DocKind) => j.documents.filter((x) => x.kind === k && x.status !== "CANCELLED").reduce((s, x) => s + num(x.total), 0);
     const invoiced = sumKind("TAX_INVOICE"), received = sumKind("RECEIPT"), expense = sumKind("EXPENSE") + sumKind("PURCHASE_ORDER");
+    const cost = expense + sumKind("RECEIVING") + sumKind("PAYMENT_VOUCHER");
+    const income = invoiced || sumKind("CASH_SALE") || num(j.amount);
+    const evLabel = (kind: string, v: string | null) => (v == null ? "—" : kind === "status" ? (JOB_STATUS_LABEL[v as JobStatus] ?? v) : kind === "delivery" ? ({ PREPARE: "เตรียมส่ง", DELIVERED: "จัดส่งแล้ว", CUSTOMER_SIGNED: "ลูกค้าเซ็นรับแล้ว" } as Record<string, string>)[v] ?? v : dmy(new Date(v)));
     const checks = [
       { label: "มีใบเสนอราคา", ok: !!j.quotationId },
       { label: "ได้รับ PO", ok: !!j.poNumber },
@@ -184,7 +198,20 @@ export async function listJobs({ q: qIn, view }: { q?: string; view?: string }) 
       qt: j.quotation ? `${j.quotation.number} · ${num(j.quotation.beforeVat).toLocaleString("en-US", { minimumFractionDigits: 2 })}` : "—",
       ship: j.shipDate ? dmy(j.shipDate) : "ยังไม่ระบุ", deliver: `ส่งมอบ ${j.deliveredAt ? thDate(j.deliveredAt) : "ไม่ระบุ"}`,
       status: j.status, amount: num(j.amount), invoiced, received, expense, checks,
-      docs: j.documents.map((x) => ({ id: x.id, kind: x.kind, number: x.number, date: dmy(x.date), total: num(x.total), status: DOC_STATUS_LABEL[x.status] })),
+      cost, margin: income - cost, marginPct: income ? ((income - cost) / income) * 100 : 0,
+      delivery: { number: j.deliveryNumber, receivedAt: j.receivedAt ? thDate(j.receivedAt) : null, receiver: j.receiver, note: j.deliveryNote, reports: j.serviceReports.map((r) => r.number) },
+      deliveryRaw: {
+        stage: j.status === "CUSTOMER_SIGNED" ? "CUSTOMER_SIGNED" : j.status === "DELIVERED" ? "DELIVERED" : "PREPARE",
+        deliveryNumber: j.deliveryNumber, deliveredAt: j.deliveredAt ? iso(j.deliveredAt) : null, receivedAt: j.receivedAt ? iso(j.receivedAt) : null,
+        receiver: j.receiver, deliveryNote: j.deliveryNote, serviceReportId: j.serviceReports[0]?.id ?? null,
+      },
+      customerId: j.customerId,
+      events: j.events.map((e) => ({
+        id: e.id, at: `${dmy(e.at)} ${e.at.toISOString().slice(11, 16)}`,
+        kind: e.kind === "status" ? "สถานะ" : e.kind === "ship" ? "กำหนดส่ง" : "ส่งมอบ",
+        from: evLabel(e.kind, e.fromValue), to: evLabel(e.kind, e.toValue), note: e.note, by: e.actorEmail,
+      })),
+      docs: j.documents.map((x) => ({ id: x.id, kind: x.kind, number: x.number, date: dmy(x.date), total: num(x.total), status: docStatusLabel(x.kind, x.status) })),
       raw: {
         title: j.title, customerId: j.customerId, status: j.status, quotationId: j.quotationId, poNumber: j.poNumber,
         poDate: j.poDate ? iso(j.poDate) : null, amount: j.amount == null ? null : num(j.amount),
@@ -267,6 +294,24 @@ export async function quotationSelectOptions() {
   const xs = await prisma.quotation.findMany({ orderBy: [{ yearBE: "desc" }, { month: "desc" }, { seq: "desc" }], take: 300, select: { id: true, number: true, customer: { select: { name: true } } } });
   return xs.map((x) => ({ value: x.id, label: `${x.number} · ${x.customer?.name ?? "—"}` }));
 }
+/** Service Report สำหรับผูกกับงาน (แยกตามลูกค้า) */
+export async function serviceReportOptionsByCustomer() {
+  const xs = await prisma.serviceReport.findMany({ orderBy: { date: "desc" }, take: 500, select: { id: true, number: true, jobTitle: true, customerId: true } });
+  const m: Record<string, { value: string; label: string }[]> = {};
+  for (const x of xs) (m[x.customerId] ??= []).push({ value: x.id, label: `${x.number} · ${x.jobTitle ?? ""}` });
+  return m;
+}
+/** ตัวเลือกงาน / Report สำหรับฟอร์ม Service Report (แสดงชื่อลูกค้าเพื่อให้เลือกให้ตรงลูกค้า) */
+export async function serviceLinkOptions() {
+  const [jobs, reports] = await Promise.all([
+    prisma.job.findMany({ orderBy: { createdAt: "desc" }, take: 300, select: { id: true, title: true, poNumber: true, customer: { select: { name: true } } } }),
+    prisma.serviceReport.findMany({ orderBy: { date: "desc" }, take: 300, select: { id: true, number: true, customer: { select: { name: true } } } }),
+  ]);
+  return {
+    jobs: jobs.map((x) => ({ value: x.id, label: `${x.poNumber ?? "ยังไม่มี PO"} · ${x.title} · ${x.customer.name}` })),
+    reports: reports.map((x) => ({ value: x.id, label: `${x.number} · ${x.customer.name}` })),
+  };
+}
 export async function jobSelectOptions() {
   const xs = await prisma.job.findMany({ orderBy: { createdAt: "desc" }, take: 300, select: { id: true, title: true, poNumber: true } });
   return xs.map((x) => ({ value: x.id, label: `${x.poNumber ?? "ยังไม่มี PO"} · ${x.title}` }));
@@ -307,12 +352,13 @@ export async function listDocuments(kind: DocKind, { q: qIn, page, status: statu
         id: r.id, date: dmy(r.date), no: r.number, refs: r.refs ?? undefined, party: r.partyName,
         due: isWht ? r.whtForm ?? "—" : kind === "EXPENSE" ? r.category ?? "—" : dmy(r.dueDate) || "—",
         total: num(isWht ? r.whtAmount : r.total), wht: isWht ? 0 : num(r.whtAmount),
-        status: r.status, statusLabel: isWht ? WHT_STATUS_LABEL[r.status] ?? DOC_STATUS_LABEL[r.status] : DOC_STATUS_LABEL[r.status], tone: docTone(r.status), source: r.source,
+        status: r.status, statusLabel: docStatusLabel(kind, r.status), tone: docTone(r.status), source: r.source,
         raw: {
           number: r.number, date: iso(r.date), dueDate: r.dueDate ? iso(r.dueDate) : null, category: r.category, partyId: r.customerId ?? r.supplierId,
           status: r.status, subtotal: num(r.subtotal), vatRate: num(r.subtotal) ? String(Math.round((num(r.vat) / num(r.subtotal)) * 100)) : "7",
           whtRate: String(num(r.whtRate)), whtForm: r.whtForm ?? (isWht ? "ภ.ง.ด.3" : null), whtLines: isWht ? JSON.stringify(whtLines) : null,
           jobId: r.jobId, refs: r.refs, description: r.note,
+          paidAt: r.paidAt ? iso(r.paidAt) : null, paidAmount: r.paidAmount == null ? null : num(r.paidAmount), payChannel: r.payChannel,
         },
       };
     }),
@@ -461,8 +507,8 @@ export async function getOverview(p: OverviewPeriods = {}, now = new Date()) {
 
   // ค้างรับ / ค้างจ่าย
   const [recv, payable] = await Promise.all([
-    prisma.document.findMany({ where: { kind: "TAX_INVOICE", status: "PENDING", date: within(r.recv) }, orderBy: { date: "desc" } }),
-    prisma.document.findMany({ where: { kind: "EXPENSE", status: "PENDING", date: within(r.payable) }, orderBy: { date: "desc" } }),
+    prisma.document.findMany({ where: { kind: "TAX_INVOICE", status: { in: ["PENDING", "APPROVED"] }, date: within(r.recv) }, orderBy: { date: "desc" } }),
+    prisma.document.findMany({ where: { kind: "EXPENSE", status: { in: ["PENDING", "AWAITING_PAYMENT"] }, date: within(r.payable) }, orderBy: { date: "desc" } }),
   ]);
   const due = (xs: typeof recv) => xs.slice(0, 4).map((x) => [x.partyName, x.number, num(x.total), x.dueDate ? dmy(x.dueDate) : "—"] as [string, string, number, string]);
 

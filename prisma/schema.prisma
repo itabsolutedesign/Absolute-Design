@@ -731,6 +731,26 @@ model CcServiceReport {
   problem        String?
   warranty       CcWarrantyStatus @default(UNKNOWN)
   warrantyUntil  DateTime?      @db.Date
+  // รายงานแบบละเอียด (ตามต้นแบบ) — ทุกช่องไม่บังคับ ยกเว้นตามรูปแบบ
+  mode           String         @default("scan") // scan = แนบใบสแกน · digital = สร้างรายงานในระบบ
+  machineName    String?
+  machineSerial  String?
+  machineType    String?
+  location       String?
+  engineer       String?
+  duration       String? // เช่น "4 Hrs"
+  machineStatus  String? // Working / Break-down / ... / Job done
+  serviceType    String? // Service / Inspection / PM / Inspection / Repair / Overhaul / Delivery
+  work           String? // รายละเอียดการตรวจ / บริการ / ผลทดสอบ
+  recommendation String?
+  warrantyStart  DateTime?      @db.Date
+  warrantyMonths Int?
+  warrantyTerms  String?
+  printWarranty  Boolean        @default(false)
+  caseType       String? // งานใหม่ / ติดตามผล / เคลมประกัน
+  previousReportId String?
+  jobId          String?
+  job            CcJob?         @relation(fields: [jobId], references: [id], onDelete: SetNull)
   createdAt      DateTime       @default(now())
   updatedAt      DateTime       @updatedAt
   files          CcFile[]
@@ -745,7 +765,11 @@ model CcServiceReport {
 enum CcJobStatus {
   WAITING_PO
   PO_RECEIVED
+  APPROVED // ลูกค้าเซ็นอนุมัติใบเสนอราคา (ยังไม่มี PO)
   IN_PROGRESS
+  ORDERING // สั่งซื้อของ
+  WAITING_PARTS // รอของ
+  READY_TO_SHIP // รับสินค้าแล้วรอจัดส่ง
   DELIVERED
   CUSTOMER_SIGNED
   CLOSED
@@ -765,12 +789,35 @@ model CcJob {
   deliveredAt DateTime?  @db.Date // ส่งมอบ
   amount      Decimal?   @db.Decimal(14, 2)
   status      CcJobStatus  @default(WAITING_PO)
+  // การส่งมอบ / ลูกค้าเซ็นรับ
+  deliveryNumber String? // เลขใบส่งของ / Service Report / ใบวางบิล
+  receivedAt     DateTime? @db.Date // วันที่ลูกค้ารับ
+  receiver       String? // ชื่อผู้รับ
+  deliveryNote   String?
   createdAt   DateTime   @default(now())
   updatedAt   DateTime   @updatedAt
   documents   CcDocument[]
+  events      CcJobEvent[]
+  serviceReports CcServiceReport[]
 
   @@index([status])
   @@map("cc_jobs")
+}
+
+// ประวัติงาน: เปลี่ยนสถานะ / กำหนดส่ง / ส่งมอบ (เก็บย้อนหลัง ไม่ลบ)
+model CcJobEvent {
+  id         String   @id @default(cuid())
+  jobId      String
+  job        CcJob    @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  at         DateTime @default(now())
+  kind       String // status | ship | delivery
+  fromValue  String?
+  toValue    String?
+  note       String?
+  actorEmail String?
+
+  @@index([jobId, at])
+  @@map("cc_job_events")
 }
 
 // =====================================================================
@@ -799,7 +846,9 @@ enum CcDocStatus {
   RECEIPT_ISSUED // เปิดใบเสร็จแล้ว
   PAID // ชำระเงินแล้ว
   RECEIVED // รับสินค้าแล้ว
-  ISSUED // ออกแล้ว
+  ISSUED // ออกแล้ว / ส่งเอกสารแล้ว / วางบิลแล้ว (ป้ายตามชนิดเอกสาร)
+  AWAITING_PAYMENT // รอชำระเงิน (ค่าใช้จ่าย)
+  REJECTED // ไม่อนุมัติ (ใบสั่งซื้อ)
   CANCELLED
   @@map("cc_doc_status")
 }
@@ -830,6 +879,8 @@ model CcDocument {
   total      Decimal        @default(0) @db.Decimal(14, 2)
   status     CcDocStatus      @default(PENDING)
   paidAt     DateTime?      @db.Date
+  paidAmount Decimal?       @db.Decimal(14, 2) // ยอดที่รับ / จ่ายจริง
+  payChannel String? // ช่องทางรับ / จ่ายเงิน (โอน / เงินสด / เช็ค / บัตร)
   source     CcDocSource      @default(COMPANY_CONTROL)
   note       String?
   // หัก ณ ที่จ่าย — เอกสารทั่วไป: whtRate % ของยอดก่อน VAT · เอกสาร WHT: รวมจาก whtLines

@@ -3,7 +3,8 @@ import { controlUser, deniedMessage } from "@/lib/control/session";
 import { revalidatePath } from "next/cache";
 import type { ControlDb, DocKind, DocStatus } from "@/lib/control/db";
 import { prisma } from "@/lib/control/db";
-import { DOC_STATUS_OPTIONS, EXPENSE_CATEGORIES, WHT_FORMS } from "@/lib/control/forms";
+import { DOC_STATUS_BY_KIND, EXPENSE_CATEGORIES, PAYABLE_KINDS, PAY_CHANNELS, WHT_FORMS } from "@/lib/control/forms";
+import { DOC_FLOWS } from "@/lib/control/doc-flows";
 import { UserFacingError } from "@/lib/control/errors";
 import { audit } from "@/lib/audit";
 import { MAX_AMOUNT, VAT_RATES, WHT_RATES, ValidationError, dateOf, field, idOf, numberOf, oneOf, optDate, optId, optText } from "@/lib/control/validate";
@@ -15,13 +16,12 @@ const PREFIX: Record<DocKind, string> = {
 };
 const SALES: DocKind[] = ["BILLING", "TAX_INVOICE", "RECEIPT", "CASH_SALE", "CREDIT_NOTE", "DEBIT_NOTE"];
 const BUY: DocKind[] = ["PURCHASE_ORDER", "RECEIVING"];
-const STATUSES: DocStatus[] = ["DRAFT", "PENDING", "AWAITING_APPROVAL", "APPROVED", "RECEIPT_ISSUED", "PAID", "RECEIVED", "ISSUED", "CANCELLED"];
+const STATUSES: DocStatus[] = ["DRAFT", "PENDING", "AWAITING_APPROVAL", "APPROVED", "RECEIPT_ISSUED", "PAID", "RECEIVED", "ISSUED", "AWAITING_PAYMENT", "REJECTED", "CANCELLED"];
 const refresh = () => { revalidatePath("/control-company/docs", "layout"); revalidatePath("/control-company/overview"); revalidatePath("/control-company/jobs"); };
 
 const isKind = (k: unknown): k is DocKind => typeof k === "string" && Object.hasOwn(PREFIX, k);
-const sectionOf = (kind: DocKind) => (SALES.includes(kind) ? "sales" : BUY.includes(kind) ? "buy" : "expenses");
 /** สถานะที่เลือกได้ในหมวดเอกสารนั้น (ตรงกับตัวเลือกบนหน้าจอ) */
-const statusesFor = (kind: DocKind) => DOC_STATUS_OPTIONS[kind === "WHT" ? "wht" : sectionOf(kind)].map((o) => o.value as DocStatus);
+const statusesFor = (kind: DocKind) => (DOC_STATUS_BY_KIND[kind] ?? []).map((o) => o.value as DocStatus);
 
 type WhtLineIn = { incomeType: string; amount: number; rate: number; tax: number };
 /** รายการเงินได้ของเอกสารหัก ณ ที่จ่าย (JSON จากฟอร์ม) → ตรวจ + คำนวณภาษีใหม่ฝั่งเซิร์ฟเวอร์ */
@@ -118,11 +118,17 @@ export async function saveDocument(kind: DocKind, fd: FormData) {
       refs: optText(field(fd, "refs"), "เอกสารอ้างอิง", 500),
       jobId: optId(field(fd, "jobId"), "งาน / PO"),
       description: optText(field(fd, "description")?.replace(/\r\n?/g, "\n") ?? null, "รายการ / หมายเหตุ", 5000),
+      paidAt: optDate(field(fd, "paidAt")?.trim(), "วันที่ชำระ"),
+      paidAmount: field(fd, "paidAmount")?.trim() ? r2(numberOf(field(fd, "paidAmount"), "ยอดที่ชำระ", { max: MAX_AMOUNT })) : null,
+      payChannel: optText(field(fd, "payChannel"), "ช่องทาง", 20),
     };
   } catch (e) {
     return userError(e) ?? prismaError(e);
   }
-  const { date, partyId, subtotal, vatRate, dueDate, category, refs, jobId, description, whtLines, whtForm } = input;
+  const { date, partyId, subtotal, vatRate, category, refs, jobId, description, whtLines, whtForm, paidAmount, payChannel } = input;
+  let { dueDate } = input;
+  if (payChannel && !PAY_CHANNELS.some((c) => c.value === payChannel)) return fail("ช่องทางชำระไม่ถูกต้อง");
+  const payable = PAYABLE_KINDS.includes(kind);
   if (dueDate && dueDate < date) return fail("วันครบกำหนดต้องไม่ก่อนวันที่เอกสาร");
 
   // แก้ไข: ต้องเป็นเอกสารชนิดเดียวกัน (เปลี่ยน kind ระหว่างแก้ไขไม่ได้)
@@ -146,6 +152,15 @@ export async function saveDocument(kind: DocKind, fd: FormData) {
     ? await prisma.customer.findUnique({ where: { id: partyId }, select: { name: true } })
     : await prisma.supplier.findUnique({ where: { id: partyId }, select: { name: true } });
   if (!party) return fail("ไม่พบผู้ติดต่อที่เลือก");
+  // ครบกำหนด: ว่าง = วันที่เอกสาร + Credit Term ของลูกค้า (ตามต้นแบบ)
+  if (!dueDate && isSales && kind !== "RECEIPT" && kind !== "CASH_SALE") {
+    const c = await prisma.customer.findUnique({ where: { id: partyId }, select: { creditDays: true } });
+    if (c?.creditDays) dueDate = new Date(date.getTime() + c.creditDays * 864e5);
+  }
+  // สถานะชำระแล้ว: ต้องมีวันที่ชำระ (ใบเสร็จ/ขายเงินสดใช้วันที่เอกสารได้)
+  const paidAt = status === "PAID" ? input.paidAt ?? (!payable || kind === "RECEIPT" || kind === "CASH_SALE" ? date : null) : input.paidAt;
+  if (payable && status === "PAID" && !paidAt) return fail("สถานะชำระเงินแล้ว ต้องระบุวันที่จ่ายเงิน");
+  if (paidAt && paidAt < date) return fail("วันที่ชำระต้องไม่ก่อนวันที่เอกสาร");
 
   // งาน / PO ต้องมีอยู่จริง และ (เอกสารขาย) ต้องเป็นงานของลูกค้ารายเดียวกัน
   if (jobId) {
@@ -164,7 +179,8 @@ export async function saveDocument(kind: DocKind, fd: FormData) {
     kind, ...(number ? { number } : {}), date, dueDate, status, category, refs, jobId,
     customerId: isSales ? partyId : null, supplierId: isSales ? null : partyId, partyName: party.name,
     subtotal, vat, total: r2(subtotal + vat), note: description, whtRate, whtAmount, whtForm,
-    paidAt: status === "PAID" ? date : null,
+    paidAt: status === "PAID" ? paidAt : payable ? paidAt : null,
+    paidAmount: payable ? paidAmount : null, payChannel: payable ? payChannel : null,
   };
   try {
     await prisma.$transaction(async (tx) => {
@@ -233,6 +249,50 @@ export async function duplicateDocument(id: string) {
       },
     });
   } catch (e) { return prismaError(e, `เลขที่เอกสาร ${number} ถูกใช้พร้อมกัน — กรุณาลองใหม่`); }
+  refresh();
+  return ok(`สร้าง ${number} แล้ว`);
+}
+
+/** สร้างเอกสารต่อจากเอกสารเดิม (ใบวางบิล→ใบกำกับ, ใบกำกับ→ลดหนี้/เพิ่มหนี้, ใบสั่งซื้อ→รับสินค้า/ค่าใช้จ่าย, รับสินค้า→ค่าใช้จ่าย, ค่าใช้จ่าย→ใบสำคัญจ่าย)
+ *  คัดลอกคู่ค้า งาน ยอดเงิน และรายการ · อ้างอิงเลขที่ต้นทาง · สถานะเริ่มต้นของชนิดปลายทาง */
+export async function createDocumentFrom(id: string, target: string) {
+  if (!(await controlUser("create"))) return denied("create");
+  if (typeof id !== "string" || !/^[\w-]{1,64}$/.test(id)) return fail("ไม่พบเอกสาร");
+  const src = await prisma.document.findUnique({ where: { id }, include: { items: true } });
+  if (!src) return fail("ไม่พบเอกสาร");
+  const flow = DOC_FLOWS[src.kind]?.find((f) => f.kind === target);
+  if (!flow) return fail("สร้างเอกสารชนิดนี้จากเอกสารนี้ไม่ได้");
+  if (src.status === "CANCELLED" || src.status === "REJECTED") return fail("เอกสารต้นทางถูกยกเลิก / ไม่อนุมัติ");
+  if (src.kind === "PURCHASE_ORDER" && src.status === "AWAITING_APPROVAL") return fail("ใบสั่งซื้อยังไม่อนุมัติ");
+  const kind = flow.kind;
+  const date = today();
+  let number: string;
+  try {
+    number = await prisma.$transaction(async (tx) => {
+      const no = await nextNumber(kind, date, tx);
+      await tx.document.create({
+        data: {
+          kind, number: no, date, dueDate: src.dueDate, customerId: src.customerId, supplierId: src.supplierId, partyName: src.partyName,
+          jobId: src.jobId, refs: src.number, note: src.note, category: kind === "EXPENSE" ? src.category : null,
+          subtotal: src.subtotal, vat: src.vat, total: src.total, whtRate: src.whtRate, whtAmount: src.whtAmount,
+          status: statusesFor(kind)[0] ?? "PENDING", source: "COMPANY_CONTROL",
+          // eslint-disable-next-line @typescript-eslint/no-unused-vars -- ตัด id / documentId ออกก่อนคัดลอกรายการ
+          items: { create: src.items.map(({ id: _x, documentId: _d, ...it }) => it) },
+        },
+      });
+      await tx.document.update({
+        where: { id },
+        data: {
+          refs: [src.refs, no].filter(Boolean).join(" / "),
+          // ใบสั่งซื้อที่อนุมัติแล้ว + รับสินค้า → ดำเนินการแล้ว
+          ...(src.kind === "PURCHASE_ORDER" && kind === "RECEIVING" && src.status === "APPROVED" ? { status: "ISSUED" as DocStatus } : {}),
+        },
+      });
+      return no;
+    });
+  } catch (e) {
+    return userError(e) ?? prismaError(e, "เลขที่เอกสารชนกับรายการที่สร้างพร้อมกัน — กรุณาลองใหม่อีกครั้ง");
+  }
   refresh();
   return ok(`สร้าง ${number} แล้ว`);
 }

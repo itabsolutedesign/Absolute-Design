@@ -12,8 +12,10 @@ type Item = { key: number; detail: string; workType: string; qty: string; unit: 
 
 const WORK_TYPES = ["ขายสินค้า", "งานบริการ", "งานซ่อม"];
 const UNITS = ["ชิ้น", "ชุด", "Ea.", "Set", "Lot"];
-const VALIDITY = ["15 วัน", "30 วัน", "60 วัน"];
-const PAYMENT = ["เงินสด", "เครดิต 30 วัน", "เครดิต 60 วัน"];
+const VALIDITY = ["7 วัน", "15 วัน", "30 วัน", "60 วัน"];
+/** ประเภทงานที่เป็นงานบริการ (ฐานหัก ณ ที่จ่าย ตามต้นแบบ: หักเฉพาะค่าบริการ) */
+const SERVICE_TYPES = ["งานบริการ", "งานซ่อม"];
+const PAYMENT = ["เงินสด", "เครดิต 30 วัน", "เครดิต 45 วัน", "เครดิต 60 วัน", "เครดิต 90 วัน"];
 // key ต้องเหมือนกันทั้งฝั่ง server และ client (ห้ามใช้ Date.now / Math.random → hydration error)
 const newItem = (key = 1): Item => ({ key, detail: "", workType: "", qty: "", unit: "", price: "", cost: "" });
 const n = (s: string) => Number(String(s).replace(/,/g, "")) || 0;
@@ -60,6 +62,11 @@ export default function QuotationForm({ customers, nextSeq, edit, can = { create
   const pre = Math.max(0, sub - disc);
   const vat = pre * 0.07;
   const total = pre + vat;
+  // หัก ณ ที่จ่าย: ฐาน = รายการงานบริการ/งานซ่อม (เฉลี่ยส่วนลดตามสัดส่วน)
+  const serviceSub = items.filter((i) => SERVICE_TYPES.includes(i.workType)).reduce((s, i) => s + n(i.qty) * n(i.price), 0);
+  const whtBase = sub ? serviceSub * (pre / sub) : 0;
+  const whtAmt = whtBase * (n(wht) / 100);
+  const unclassified = n(wht) > 0 && items.some((i) => n(i.price) && !i.workType);
   const costTotal = items.reduce((s, i) => s + n(i.qty) * n(i.cost), 0);
   const seqShown = seq || String(nextSeq);
   const qtNo = `QT${yearBE.slice(2)}${month.padStart(2, "0")} - ${seqShown.padStart(3, "0")}${n(revise) ? ` - R${revise.padStart(2, "0")}` : ""}`;
@@ -224,8 +231,8 @@ export default function QuotationForm({ customers, nextSeq, edit, can = { create
                   {customer ? <>{customer.address ?? "—"}<br />เลขผู้เสียภาษี {customer.taxId ?? "—"}</> : "เลือกลูกค้าเพื่อแสดงที่อยู่และเลขผู้เสียภาษี"}
                 </div>
                 <div className="fgrid two">
-                  <div className="field"><label>Validity</label><div className="select soft"><select value={validity} onChange={(e) => setValidity(e.target.value)}><option value="">เลือกอายุใบเสนอราคา</option>{VALIDITY.map((v) => <option key={v}>{v}</option>)}</select></div></div>
-                  <div className="field"><label>Payment</label><div className="select soft"><select value={payment} onChange={(e) => setPayment(e.target.value)}><option value="">เลือกเงื่อนไขการชำระเงิน</option>{PAYMENT.map((v) => <option key={v}>{v}</option>)}</select></div></div>
+                  <div className="field"><label>Validity</label><div className="select soft"><select value={validity} onChange={(e) => setValidity(e.target.value)}><option value="">เลือกอายุใบเสนอราคา</option>{[...VALIDITY, ...(validity && !VALIDITY.includes(validity) ? [validity] : [])].map((v) => <option key={v}>{v}</option>)}</select></div></div>
+                  <div className="field"><label>Payment</label><div className="select soft"><select value={payment} onChange={(e) => setPayment(e.target.value)}><option value="">เลือกเงื่อนไขการชำระเงิน</option>{[...PAYMENT, ...(payment && !PAYMENT.includes(payment) ? [payment] : [])].map((v) => <option key={v}>{v}</option>)}</select></div></div>
                 </div>
               </section>
 
@@ -294,6 +301,12 @@ export default function QuotationForm({ customers, nextSeq, edit, can = { create
               <option value="0">ไม่หัก</option><option value="1">1%</option><option value="3">3%</option><option value="5">5%</option>
             </select>
           </div>
+          {n(wht) > 0 && (
+            <div className="small muted" style={{ marginTop: 8, lineHeight: 1.7 }}>
+              ฐานหัก (เฉพาะงานบริการ / งานซ่อม) {fmt(whtBase)} · หัก {fmt(whtAmt)} · สุทธิ {fmt(total - whtAmt)}
+              {unclassified && <div style={{ color: "var(--danger)" }}>กรุณาเลือกประเภทงานให้ครบทุกรายการที่มีราคา</div>}
+            </div>
+          )}
           {msg && <div className="small" role="status" style={{ marginTop: 14, color: msg.ok ? "var(--primary-700)" : "var(--danger)" }}>{msg.text}</div>}
           {canSave ? (
             <>

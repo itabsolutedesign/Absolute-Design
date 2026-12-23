@@ -11,7 +11,7 @@ export async function getDataSummary() {
     prisma.customer.count(), prisma.supplier.count(), prisma.product.count(), prisma.quotation.count(), prisma.serviceReport.count(),
     prisma.job.count(), prisma.document.count(), prisma.journalEntry.count(), prisma.file.count(),
     prisma.quotation.count({ where: { customerId: null } }),
-    prisma.document.count({ where: { kind: "TAX_INVOICE", status: "PENDING", dueDate: { lt: new Date() } } }),
+    prisma.document.count({ where: { kind: "TAX_INVOICE", status: { in: ["PENDING", "APPROVED"] }, dueDate: { lt: new Date() } } }),
     prisma.job.count({ where: { poNumber: null, status: { not: "CLOSED" } } }),
     prisma.document.count({ where: { jobId: null, kind: { in: ["TAX_INVOICE", "PURCHASE_ORDER"] } } }),
   ]);
