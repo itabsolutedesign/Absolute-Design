@@ -253,44 +253,98 @@ export async function getManagedItem(itemId: string) {
   return { driveId, item: it, fullPath: [parent, it.name].join("/") };
 }
 
-/** รายการทั้งไฟล์และโฟลเดอร์ในโฟลเดอร์ (path สัมพัทธ์กับ Root path) เรียงโฟลเดอร์ก่อน */
-export async function listManaged(folderPath = ""): Promise<{ root: string; folder: string; items: ManagedItem[] }> {
-  const { driveId } = await requireSp();
-  const root = await requireRoot();
-  const folder = userFolder(folderPath);
-  const full = [root, folder].filter(Boolean).join("/");
-  const sys = await systemFolders();
-  const items: ManagedItem[] = [];
-  let url: string | null = folderUrl(driveId, full, "/children?$top=200&$select=id,name,size,file,folder,webUrl,lastModifiedDateTime");
-  for (let page = 0; url && page < 10; page++) {
-    const data = (await (await graphFetch(url)).json()) as { value: DriveItem[]; "@odata.nextLink"?: string };
-    for (const x of data.value) {
-      items.push({
-        id: x.id,
-        name: x.name,
-        isFolder: Boolean(x.folder),
-        size: x.folder ? null : (x.size ?? null),
-        childCount: x.folder ? x.folder.childCount : null,
-        mimeType: x.file?.mimeType ?? null,
-        modifiedAt: x.lastModifiedDateTime ?? null,
-        webUrl: x.webUrl ?? null,
-        system: Boolean(x.folder) && sys.has(`${full}/${x.name}`),
+/** สร้างโฟลเดอร์ตาม path เต็ม (สร้างทีละระดับ · มีอยู่แล้วข้ามไป) — ใช้ตอน Root path ยังไม่มีใน SharePoint */
+async function ensureFolderChain(driveId: string, full: string) {
+  const parts = full.split("/").filter(Boolean);
+  for (let i = 0; i < parts.length; i++) {
+    try {
+      await graphFetch(folderUrl(driveId, parts.slice(0, i).join("/"), "/children"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: parts[i], folder: {}, "@microsoft.graph.conflictBehavior": "fail" }),
       });
+    } catch (e) {
+      if (!(e instanceof GraphError && e.status === 409)) throw e; // 409 = มีอยู่แล้ว
     }
-    url = data["@odata.nextLink"] ?? null;
   }
+}
+
+/**
+ * รายการทั้งไฟล์และโฟลเดอร์ เรียงโฟลเดอร์ก่อน — เรียก Graph ครั้งเดียว (โฟลเดอร์ + $expand=children)
+ * - folderId (จากการกดเข้าโฟลเดอร์) ใช้ก่อนเสมอ — ไม่ต้องประกอบ path จากชื่อ (ชื่อที่มี # % ' ( ) ฯลฯ ก็เปิดได้)
+ * - ไม่มี folderId → ใช้ path สัมพัทธ์กับ Root path (เช่นจากแถบตำแหน่ง)
+ * - Root path ยังไม่มีใน SharePoint → สร้างให้ · โฟลเดอร์ย่อยไม่พบ → 404 พร้อมข้อความ
+ */
+export async function listManaged(
+  folderPath = "",
+  folderId = "",
+): Promise<{ root: string; folder: string; folderId: string; items: ManagedItem[] }> {
+  const [{ driveId }, root, sys] = await Promise.all([requireSp(), requireRoot(), systemFolders()]);
+  const sel = "$select=id,name,folder,parentReference&$expand=children($select=id,name,size,file,folder,webUrl,lastModifiedDateTime)";
+  type Folder = RawItem & { children?: DriveItem[] };
+  const NOT_FOUND = "ไม่พบโฟลเดอร์นี้ — อาจถูกลบ ย้าย หรือเปลี่ยนชื่อ";
+
+  let it: Folder;
+  let full: string;
+  if (folderId) {
+    if (folderId.length > 200 || folderId.startsWith(MEDIA)) throw new UserFacingError(NOT_FOUND, 404);
+    try {
+      it = (await (await graphFetch(`/drives/${driveId}/items/${encodeURIComponent(folderId)}?${sel}`)).json()) as Folder;
+    } catch (e) {
+      if (e instanceof GraphError && e.status === 404) throw new UserFacingError(NOT_FOUND, 404);
+      throw e;
+    }
+    const parent = parentPathOf(it);
+    full = parent ? `${parent}/${it.name}` : it.name;
+    if (full !== root && !full.startsWith(root + "/")) throw new UserFacingError("ไม่มีสิทธิ์เข้าถึงรายการนี้ (อยู่นอกโฟลเดอร์ของระบบ)", 403);
+  } else {
+    const rel = userFolder(folderPath);
+    full = [root, rel].filter(Boolean).join("/");
+    const lookup = async () => (await (await graphFetch(folderUrl(driveId, full, `?${sel}`))).json()) as Folder;
+    try {
+      it = await lookup();
+    } catch (e) {
+      if (!(e instanceof GraphError && e.status === 404)) throw e;
+      if (rel) throw new UserFacingError(`ไม่พบโฟลเดอร์ "${rel}" — อาจถูกลบ ย้าย หรือเปลี่ยนชื่อ`, 404);
+      await ensureFolderChain(driveId, root); // Root path ยังไม่ถูกสร้าง
+      it = await lookup();
+    }
+  }
+  if (!it.folder) throw new UserFacingError("รายการนี้ไม่ใช่โฟลเดอร์", 400);
+
+  const items: ManagedItem[] = (it.children ?? []).map((x) => ({
+    id: x.id,
+    name: x.name,
+    isFolder: Boolean(x.folder),
+    size: x.folder ? null : (x.size ?? null),
+    childCount: x.folder ? x.folder.childCount : null,
+    mimeType: x.file?.mimeType ?? null,
+    modifiedAt: x.lastModifiedDateTime ?? null,
+    webUrl: x.webUrl ?? null,
+    system: Boolean(x.folder) && sys.has(`${full}/${x.name}`),
+  }));
   items.sort((a, b) => Number(b.isFolder) - Number(a.isFolder) || a.name.localeCompare(b.name, "th"));
-  return { root, folder, items };
+  return { root, folder: full === root ? "" : full.slice(root.length + 1), folderId: it.id, items };
+}
+
+/** ปลายทางของอัปโหลด/สร้างโฟลเดอร์: id (ตรวจว่าอยู่ใต้ Root path) หรือ path สัมพัทธ์ */
+async function targetFolder(folderPath: string, folderId?: string): Promise<{ id: string } | { full: string }> {
+  if (folderId) {
+    const { item } = await getManagedItem(folderId);
+    if (!item.folder) throw new UserFacingError("ปลายทางไม่ใช่โฟลเดอร์", 400);
+    return { id: item.id };
+  }
+  return { full: [await requireRoot(), userFolder(folderPath)].filter(Boolean).join("/") };
 }
 
 /** สร้างโฟลเดอร์ใหม่ (ชื่อซ้ำ = error) */
-export async function createManagedFolder(parentPath: string, rawName: string) {
+export async function createManagedFolder(parentPath: string, rawName: string, parentId?: string) {
   const { driveId } = await requireSp();
-  const root = await requireRoot();
   const name = itemName(rawName);
-  const full = [root, userFolder(parentPath)].filter(Boolean).join("/");
+  const at = await targetFolder(parentPath, parentId);
+  const url = "id" in at ? `/drives/${driveId}/items/${encodeURIComponent(at.id)}/children` : folderUrl(driveId, at.full, "/children");
   try {
-    const res = await graphFetch(folderUrl(driveId, full, "/children"), {
+    const res = await graphFetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name, folder: {}, "@microsoft.graph.conflictBehavior": "fail" }),
@@ -302,12 +356,16 @@ export async function createManagedFolder(parentPath: string, rawName: string) {
   }
 }
 
-/** อัปโหลดไฟล์เล็ก (< 4MB) เข้าโฟลเดอร์ใดก็ได้ใต้ Root path — ชื่อซ้ำให้ SharePoint ตั้งชื่อใหม่ (ไม่เขียนทับ) */
-export async function uploadManaged(folderPath: string, name: string, body: ArrayBuffer, contentType: string) {
+/** อัปโหลดไฟล์เล็ก (< 4MB) เข้าโฟลเดอร์ใต้ Root path — ชื่อซ้ำให้ SharePoint ตั้งชื่อใหม่ (ไม่เขียนทับ) */
+export async function uploadManaged(folderPath: string, name: string, body: ArrayBuffer, contentType: string, folderId?: string) {
   const { driveId } = await requireSp();
-  const root = await requireRoot();
-  const target = [root, userFolder(folderPath), itemName(name)].filter(Boolean).join("/");
-  const res = await graphFetch(`/drives/${driveId}/root:/${encodePath(target)}:/content?@microsoft.graph.conflictBehavior=rename`, {
+  const at = await targetFolder(folderPath, folderId);
+  const file = itemName(name);
+  const url =
+    "id" in at
+      ? `/drives/${driveId}/items/${encodeURIComponent(at.id)}:/${encodeURIComponent(file)}:/content`
+      : `/drives/${driveId}/root:/${encodePath(`${at.full}/${file}`)}:/content`;
+  const res = await graphFetch(`${url}?@microsoft.graph.conflictBehavior=rename`, {
     method: "PUT",
     body,
     headers: { "Content-Type": contentType },

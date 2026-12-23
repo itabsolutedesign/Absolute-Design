@@ -19,7 +19,7 @@ type Item = {
   webUrl: string | null;
   system: boolean;
 };
-type Listing = { root: string; folder: string; items: Item[]; can: { create: boolean; edit: boolean; delete: boolean } };
+type Listing = { root: string; folder: string; folderId: string; items: Item[]; can: { create: boolean; edit: boolean; delete: boolean } };
 type Notice = { ok: boolean; text: string } | null;
 type Dialog =
   | { kind: "mkdir" }
@@ -82,10 +82,11 @@ export default function FileManager() {
   const pathname = usePathname();
   const sp = useSearchParams();
   const folder = sp.get("folder") ?? "";
+  const folderId = sp.get("id") ?? "";
 
   // โหลดใหม่เมื่อเปลี่ยนโฟลเดอร์หรือกดรีเฟรช (nonce) · ระหว่างโหลดยังแสดงรายการเดิม
   const [nonce, setNonce] = useState(0);
-  const key = `${folder}#${nonce}`;
+  const key = `${folderId}|${folder}#${nonce}`;
   const [result, setResult] = useState<{ key: string; data: Listing | null; error: { text: string; status?: number } | null } | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
   const [busy, setBusy] = useState(false);
@@ -97,29 +98,44 @@ export default function FileManager() {
 
   useEffect(() => {
     let alive = true;
-    api<Listing>(`/api/admin/files?folder=${encodeURIComponent(folder)}`)
+    const q = new URLSearchParams({ folder, ...(folderId ? { id: folderId } : {}) });
+    api<Listing>(`/api/admin/files?${q}`)
       .then((d) => alive && setResult({ key, data: d, error: null }))
-      .catch((e) => alive && setResult({ key, data: null, error: { text: (e as Error).message, status: (e as { status?: number }).status } }));
+      .catch((e) => {
+        if (!alive) return;
+        const status = (e as { status?: number }).status;
+        // โฟลเดอร์ย่อยหายไป (ถูกลบ/ย้าย/เปลี่ยนชื่อ) → ถอยขึ้นหนึ่งระดับเอง ไม่ต้องกดลองอีกครั้ง
+        if (status === 404 && (folder || folderId)) {
+          const up = folder.split("/").slice(0, -1).join("/");
+          setNotice({ ok: false, text: (e as Error).message });
+          router.replace(up ? `${pathname}?folder=${encodeURIComponent(up)}` : pathname);
+          return;
+        }
+        setResult({ key, data: null, error: { text: (e as Error).message, status } });
+      });
     return () => {
       alive = false;
     };
-  }, [key, folder]);
+  }, [key, folder, folderId, router, pathname]);
 
   const load = useCallback(() => setNonce((n) => n + 1), []);
   const loading = result?.key !== key;
   const data = result?.data ?? null;
   const loadError = result?.error ?? null;
 
-  const go = (f: string) => {
+  // เปิดโฟลเดอร์: id (จากการกดชื่อโฟลเดอร์) ใช้ก่อน path · path ไว้แสดงแถบตำแหน่ง/ย้อนกลับ
+  const go = (f: string, id?: string) => {
     setFilter("");
     setNotice(null);
-    router.push(f ? `${pathname}?folder=${encodeURIComponent(f)}` : pathname);
+    const q = new URLSearchParams({ ...(f ? { folder: f } : {}), ...(id ? { id } : {}) }).toString();
+    router.push(q ? `${pathname}?${q}` : pathname);
   };
+  const here = data?.folder ?? folder; // path จริงจาก SharePoint (เมื่อโหลดเสร็จ)
 
   const crumbs = useMemo(() => {
-    const parts = folder ? folder.split("/") : [];
+    const parts = here ? here.split("/") : [];
     return parts.map((name, i) => ({ name, path: parts.slice(0, i + 1).join("/") }));
-  }, [folder]);
+  }, [here]);
 
   const shown = useMemo(() => {
     const q = filter.trim().toLowerCase();
@@ -140,7 +156,8 @@ export default function FileManager() {
       }
       const body = new FormData();
       body.append("file", f);
-      body.append("folder", folder);
+      body.append("folder", here);
+      body.append("folderId", data.folderId);
       try {
         await api("/api/admin/files", { method: "POST", body });
         done++;
@@ -170,7 +187,7 @@ export default function FileManager() {
         await api("/api/admin/files/folders", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ parent: folder, name }),
+          body: JSON.stringify({ parent: here, parentId: data?.folderId, name }),
         });
         setNotice({ ok: true, text: `สร้างโฟลเดอร์ "${name}" แล้ว` });
       } else if (dialog.kind === "rename") {
@@ -253,7 +270,7 @@ export default function FileManager() {
         </nav>
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={load} disabled={loading || busy} className={btnGhost} aria-label="รีเฟรช">
-            <Icon name="refresh" />
+            <Icon name="refresh" className={`h-[18px] w-[18px] ${loading ? "animate-spin" : ""}`} />
           </button>
           {can.create && (
             <>
@@ -325,10 +342,10 @@ export default function FileManager() {
             </tr>
           </thead>
           <tbody>
-            {folder && (
+            {here && (
               <tr className="border-t border-[#e6eeee]">
                 <td colSpan={4} className="px-4 py-2">
-                  <button type="button" onClick={() => go(folder.split("/").slice(0, -1).join("/"))} className="flex items-center gap-2 text-[#006666] hover:underline">
+                  <button type="button" onClick={() => go(here.split("/").slice(0, -1).join("/"))} className="flex items-center gap-2 text-[#006666] hover:underline">
                     <Icon name="folder" />
                     .. (ขึ้นไปหนึ่งระดับ)
                   </button>
@@ -357,7 +374,7 @@ export default function FileManager() {
                       <Icon name={it.isFolder ? "folder" : "file"} />
                     </span>
                     {it.isFolder ? (
-                      <button type="button" onClick={() => go(join(folder, it.name))} className="truncate text-left font-medium hover:text-[#006666] hover:underline">
+                      <button type="button" onClick={() => go(join(here, it.name), it.id)} className="truncate text-left font-medium hover:text-[#006666] hover:underline">
                         {it.name}
                       </button>
                     ) : (
