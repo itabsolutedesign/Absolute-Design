@@ -197,3 +197,159 @@ export async function deleteById(itemId: string) {
   const { driveId } = await requireSp();
   await graphFetch(`/drives/${driveId}/items/${encodeURIComponent(itemId)}`, { method: "DELETE" });
 }
+
+// ---------- File Manager (หลังบ้าน › จัดการไฟล์) ----------
+// ทุกคำสั่งทำงานเฉพาะใต้ Root path · id ของไฟล์/โฟลเดอร์ต้องอยู่ใต้ Root path เสมอ (ตรวจกับ Graph ทุกครั้ง)
+// โฟลเดอร์ที่ระบบใช้เก็บเอกสาร (ตั้งค่าการจัดเก็บข้อมูล) เปลี่ยนชื่อ/ลบไม่ได้
+
+export type ManagedItem = {
+  id: string;
+  name: string;
+  isFolder: boolean;
+  size: number | null;
+  childCount: number | null;
+  mimeType: string | null;
+  modifiedAt: string | null;
+  webUrl: string | null;
+  system: boolean; // โฟลเดอร์ที่ระบบใช้ (ห้ามเปลี่ยนชื่อ/ลบ)
+};
+
+/** ชื่อไฟล์/โฟลเดอร์ใหม่จากผู้ใช้ — ห้าม / \ : * ? " < > | # % และ . นำหน้า/ท้าย */
+export function itemName(raw: string): string {
+  const name = String(raw ?? "").normalize("NFC").trim().replace(/\s+/g, " ");
+  if (!name || name.length > 200 || name.includes("/") || BAD_NAME_CHARS.test(name) || /^\.+$/.test(name) || name.endsWith("."))
+    throw new UserFacingError('ชื่อไม่ถูกต้อง (ห้ามใช้ / \\ : * ? " < > | # % ห้ามลงท้ายด้วยจุด และยาวไม่เกิน 200 ตัวอักษร)', 400);
+  return name;
+}
+
+/** path เต็มของโฟลเดอร์ที่ระบบใช้เก็บเอกสาร (Root path เองก็นับเป็นของระบบ) */
+async function systemFolders(): Promise<Set<string>> {
+  const root = await requireRoot();
+  const kinds = ["uploads", "customers", "quotations", "services"] as const;
+  const subs = await Promise.all(kinds.map((k) => storagePath(k)));
+  const out = new Set<string>([root]);
+  for (const s of subs) {
+    if (!s) continue;
+    // นับทุกระดับของ path ย่อย (เช่น เอกสาร/ใบเสนอราคา → เอกสาร และ เอกสาร/ใบเสนอราคา)
+    const parts = s.split("/");
+    for (let i = 1; i <= parts.length; i++) out.add([root, ...parts.slice(0, i)].join("/"));
+  }
+  return out;
+}
+
+type RawItem = DriveItem & { parentReference?: { path?: string } };
+const parentPathOf = (it: RawItem) => decodeURIComponent((it.parentReference?.path ?? "").split("root:")[1] ?? "").replace(/^\/+/, "");
+
+/** อ่านข้อมูลไฟล์/โฟลเดอร์ตาม id และยืนยันว่าอยู่ใต้ Root path (คืน path เต็มด้วย) */
+export async function getManagedItem(itemId: string) {
+  if (!itemId || itemId.length > 200 || itemId.startsWith(MEDIA)) throw new UserFacingError("ไม่พบไฟล์", 404);
+  const { driveId } = await requireSp();
+  const root = await requireRoot();
+  const it = (await (
+    await graphFetch(`/drives/${driveId}/items/${encodeURIComponent(itemId)}?$select=id,name,size,file,folder,parentReference,webUrl,lastModifiedDateTime`)
+  ).json()) as RawItem;
+  const parent = parentPathOf(it);
+  if (parent !== root && !parent.startsWith(root + "/")) throw new UserFacingError("ไม่มีสิทธิ์เข้าถึงรายการนี้ (อยู่นอกโฟลเดอร์ของระบบ)", 403);
+  return { driveId, item: it, fullPath: [parent, it.name].join("/") };
+}
+
+/** รายการทั้งไฟล์และโฟลเดอร์ในโฟลเดอร์ (path สัมพัทธ์กับ Root path) เรียงโฟลเดอร์ก่อน */
+export async function listManaged(folderPath = ""): Promise<{ root: string; folder: string; items: ManagedItem[] }> {
+  const { driveId } = await requireSp();
+  const root = await requireRoot();
+  const folder = userFolder(folderPath);
+  const full = [root, folder].filter(Boolean).join("/");
+  const sys = await systemFolders();
+  const items: ManagedItem[] = [];
+  let url: string | null = folderUrl(driveId, full, "/children?$top=200&$select=id,name,size,file,folder,webUrl,lastModifiedDateTime");
+  for (let page = 0; url && page < 10; page++) {
+    const data = (await (await graphFetch(url)).json()) as { value: DriveItem[]; "@odata.nextLink"?: string };
+    for (const x of data.value) {
+      items.push({
+        id: x.id,
+        name: x.name,
+        isFolder: Boolean(x.folder),
+        size: x.folder ? null : (x.size ?? null),
+        childCount: x.folder ? x.folder.childCount : null,
+        mimeType: x.file?.mimeType ?? null,
+        modifiedAt: x.lastModifiedDateTime ?? null,
+        webUrl: x.webUrl ?? null,
+        system: Boolean(x.folder) && sys.has(`${full}/${x.name}`),
+      });
+    }
+    url = data["@odata.nextLink"] ?? null;
+  }
+  items.sort((a, b) => Number(b.isFolder) - Number(a.isFolder) || a.name.localeCompare(b.name, "th"));
+  return { root, folder, items };
+}
+
+/** สร้างโฟลเดอร์ใหม่ (ชื่อซ้ำ = error) */
+export async function createManagedFolder(parentPath: string, rawName: string) {
+  const { driveId } = await requireSp();
+  const root = await requireRoot();
+  const name = itemName(rawName);
+  const full = [root, userFolder(parentPath)].filter(Boolean).join("/");
+  try {
+    const res = await graphFetch(folderUrl(driveId, full, "/children"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, folder: {}, "@microsoft.graph.conflictBehavior": "fail" }),
+    });
+    return (await res.json()) as DriveItem;
+  } catch (e) {
+    if (e instanceof GraphError && e.status === 409) throw new UserFacingError(`มีไฟล์หรือโฟลเดอร์ชื่อ "${name}" อยู่แล้ว`, 409);
+    throw e;
+  }
+}
+
+/** อัปโหลดไฟล์เล็ก (< 4MB) เข้าโฟลเดอร์ใดก็ได้ใต้ Root path — ชื่อซ้ำให้ SharePoint ตั้งชื่อใหม่ (ไม่เขียนทับ) */
+export async function uploadManaged(folderPath: string, name: string, body: ArrayBuffer, contentType: string) {
+  const { driveId } = await requireSp();
+  const root = await requireRoot();
+  const target = [root, userFolder(folderPath), itemName(name)].filter(Boolean).join("/");
+  const res = await graphFetch(`/drives/${driveId}/root:/${encodePath(target)}:/content?@microsoft.graph.conflictBehavior=rename`, {
+    method: "PUT",
+    body,
+    headers: { "Content-Type": contentType },
+  });
+  return (await res.json()) as DriveItem;
+}
+
+async function assertNotSystem(fullPath: string, isFolder: boolean) {
+  if (isFolder && (await systemFolders()).has(fullPath))
+    throw new UserFacingError("โฟลเดอร์นี้ระบบใช้เก็บเอกสาร — เปลี่ยนชื่อหรือลบไม่ได้ (แก้ได้ที่ ตั้งค่าระบบ › ตั้งค่าการจัดเก็บข้อมูล)", 409);
+}
+
+/** เปลี่ยนชื่อไฟล์/โฟลเดอร์ (ชื่อซ้ำ = error) */
+export async function renameManaged(itemId: string, rawName: string) {
+  const name = itemName(rawName);
+  const { driveId, item, fullPath } = await getManagedItem(itemId);
+  await assertNotSystem(fullPath, Boolean(item.folder));
+  try {
+    const res = await graphFetch(`/drives/${driveId}/items/${encodeURIComponent(itemId)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name }),
+    });
+    return (await res.json()) as DriveItem;
+  } catch (e) {
+    if (e instanceof GraphError && e.status === 409) throw new UserFacingError(`มีไฟล์หรือโฟลเดอร์ชื่อ "${name}" อยู่แล้ว`, 409);
+    throw e;
+  }
+}
+
+/** ลบไฟล์/โฟลเดอร์ (ไปอยู่ในถังรีไซเคิลของ SharePoint กู้คืนได้ภายใน 93 วัน) */
+export async function deleteManaged(itemId: string) {
+  const { driveId, item, fullPath } = await getManagedItem(itemId);
+  await assertNotSystem(fullPath, Boolean(item.folder));
+  await graphFetch(`/drives/${driveId}/items/${encodeURIComponent(itemId)}`, { method: "DELETE" });
+  return item;
+}
+
+/** ดาวน์โหลดไฟล์ตาม id (ต้องอยู่ใต้ Root path · โฟลเดอร์ดาวน์โหลดไม่ได้) */
+export async function downloadManaged(itemId: string) {
+  const { driveId, item } = await getManagedItem(itemId);
+  if (item.folder) throw new UserFacingError("ดาวน์โหลดได้เฉพาะไฟล์", 400);
+  const res = await graphFetch(`/drives/${driveId}/items/${encodeURIComponent(itemId)}/content`);
+  return { res, name: item.name };
+}

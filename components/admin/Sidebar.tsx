@@ -36,6 +36,7 @@ const icons = {
   grid: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
   book: "M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5v-15ZM5 19.5A1.5 1.5 0 0 0 6.5 21H19M9 7h6",
   help: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01",
+  folder: "M3.5 7.5A1.5 1.5 0 0 1 5 6h4l2 2h8a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5v-10Z",
   external: "M14 4h6v6M20 4l-9 9M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10",
 } as const;
 
@@ -65,6 +66,7 @@ const groups: Group[] = [
       { label: "สถิติการเข้าชม", href: "/ab-admin/stats", icon: "chart" },
       { label: "ผู้ใช้งาน", href: "/ab-admin/users", icon: "users" },
       { label: "ระบบควบคุมบริษัท", href: "/control-company", icon: "grid" },
+      { label: "จัดการไฟล์", href: "/ab-admin/files", icon: "folder" },
     ],
   },
   {
