@@ -11,6 +11,10 @@ export const IconCustomers = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base} width={23} height={23} aria-hidden {...p}><circle cx="9" cy="8" r="3" /><path d="M3 21v-3a6 6 0 0 1 12 0v3M16 5a3 3 0 0 1 0 6M18 14a5 5 0 0 1 3 4v3" /></svg>
 );
 
+export const IconSuppliers = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base} width={23} height={23} aria-hidden {...p}><path d="M2.5 6.5h11v10h-11zM13.5 10h4l3 3.5v3h-7M6.5 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM17 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z" /></svg>
+);
+
 export const IconQuotation = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base} width={23} height={23} aria-hidden {...p}><path d="M14 3H5v18h14V8zM14 3v5h5M8 12h8M8 16h5" /></svg>
 );

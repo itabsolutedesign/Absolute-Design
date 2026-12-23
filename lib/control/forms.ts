@@ -21,6 +21,16 @@ export const customerFields: Field[] = [
   { name: "pinned", label: "ปักหมุดลูกค้าที่ใช้บ่อย", type: "checkbox" },
 ];
 
+// ผู้จำหน่าย / ผู้รับเงิน (cc_suppliers) — ใช้ในเอกสารซื้อ ค่าใช้จ่าย และ Supplier ของสินค้า
+export const supplierFields: Field[] = [
+  { name: "code", label: "รหัสผู้จำหน่าย", placeholder: "ว่าง = สร้างอัตโนมัติ (S001)" },
+  { name: "name", label: "ชื่อผู้จำหน่าย / ผู้รับเงิน", required: true },
+  { name: "taxId", label: "เลขผู้เสียภาษี (13 หลัก)" },
+  { name: "phone", label: "โทรศัพท์" },
+  { name: "email", label: "อีเมล", type: "email" },
+  { name: "address", label: "ที่อยู่", type: "textarea", span: 2 },
+];
+
 export const productFields = (suppliers: { value: string; label: string }[]): Field[] => [
   { name: "partNo", label: "Part No.", required: true },
   { name: "image", label: "รูปสินค้า (ได้หลายรูป สูงสุด 8 รูป)", type: "photo", span: 2, hint: "รูปแรก = รูปหลัก · เผยแพร่ได้ = ใช้เป็นรูปและแกลเลอรีของสินค้าบนเว็บด้วย (ถ้าสินค้าบนเว็บยังไม่มีรูป)" },
@@ -100,7 +110,7 @@ export const documentFields = (section: "sales" | "buy" | "expenses", kind: stri
   kind === "EXPENSE"
     ? { name: "category", label: "หมวดหมู่", type: "select", options: EXPENSE_CATEGORIES.map((c) => ({ value: c, label: c })), required: true }
     : { name: "dueDate", label: "ครบกำหนด", type: "date" },
-  { name: "partyId", label: section === "sales" ? "ลูกค้า" : "ผู้จำหน่าย / ผู้รับเงิน", type: "select", options: parties, required: true, span: 2 },
+  { name: "partyId", label: section === "sales" ? "ลูกค้า" : "ผู้จำหน่าย / ผู้รับเงิน", type: "select", options: parties, required: true, span: 2, ...(section === "sales" ? {} : { hint: "ไม่มีในรายการ? เพิ่มได้ที่เมนู ผู้จำหน่าย" }) },
   { name: "status", label: "สถานะ", type: "select", options: DOC_STATUS_OPTIONS[section], required: true },
   { name: "subtotal", label: "ยอดก่อน VAT (THB)", type: "number", required: true },
   { name: "vatRate", label: "VAT", type: "select", options: [{ value: "7", label: "VAT 7%" }, { value: "0", label: "ไม่มี VAT" }], required: true },

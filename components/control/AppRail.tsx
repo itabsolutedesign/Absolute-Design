@@ -2,13 +2,14 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  IconOverview, IconCustomers, IconQuotation, IconRegister, IconService, IconJobs,
+  IconOverview, IconCustomers, IconSuppliers, IconQuotation, IconRegister, IconService, IconJobs,
   IconInventory, IconSales, IconBuy, IconExpense, IconAccounts,
 } from "@/components/control/icons";
 
 export const NAV = [
   { href: "/control-company/overview", label: "ภาพรวม", Icon: IconOverview },
   { href: "/control-company/customers", label: "ลูกค้า", Icon: IconCustomers },
+  { href: "/control-company/suppliers", label: "ผู้จำหน่าย", Icon: IconSuppliers },
   { href: "/control-company/quotations", label: "ใบเสนอราคา", Icon: IconQuotation },
   { href: "/control-company/register", label: "รายการใบเสนอราคา", Icon: IconRegister },
   { href: "/control-company/services", label: "Service Report", Icon: IconService },

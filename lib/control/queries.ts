@@ -247,6 +247,13 @@ export async function productQuoteHistory(productId: string, partNo: string) {
   return rows.map((r) => ({ id: r.id, qt: r.quotation.number, date: thDate(r.quotation.date), customer: r.quotation.customer?.name ?? "—", qty: num(r.qty), unit: r.unit ?? "", price: num(r.unitPrice) }));
 }
 
+export async function listSuppliers(qIn?: string) {
+  const q = text(qIn);
+  const where: Prisma.CcSupplierWhereInput = q
+    ? { OR: [{ name: { contains: q, mode: "insensitive" } }, { code: { contains: q, mode: "insensitive" } }, { taxId: { contains: q } }, { phone: { contains: q } }, { email: { contains: q, mode: "insensitive" } }] }
+    : {};
+  return prisma.supplier.findMany({ where, orderBy: { code: "asc" }, include: { _count: { select: { documents: true, products: true } } } });
+}
 export async function supplierOptions() {
   const xs = await prisma.supplier.findMany({ orderBy: { code: "asc" }, select: { id: true, code: true, name: true } });
   return xs.map((x) => ({ value: x.id, label: `${x.code} · ${x.name}` }));
