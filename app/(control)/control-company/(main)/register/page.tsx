@@ -9,7 +9,18 @@ import { reviseQuotation, deleteQuotation, createJobFromQuotation } from "../quo
 
 export const metadata = { title: "รายการใบเสนอราคา" };
 
-async function RegisterPageContent({ searchParams }: { searchParams: Promise<{ q?: string; page?: string; year?: string; month?: string; status?: string; sort?: string }> }) {
+/** ลิงก์ไฟล์จาก query string — แสดงเฉพาะลิงก์ https ของ SharePoint / OneDrive (กันลิงก์ปลอมจาก URL) */
+function safeSharePointUrl(raw?: string) {
+  if (!raw || raw === "off") return null;
+  try {
+    const u = new URL(raw);
+    return u.protocol === "https:" && (u.hostname.endsWith(".sharepoint.com") || u.hostname === "onedrive.live.com") ? u.href : null;
+  } catch {
+    return null;
+  }
+}
+
+async function RegisterPageContent({ searchParams }: { searchParams: Promise<{ q?: string; page?: string; year?: string; month?: string; status?: string; sort?: string; saved?: string; pdf?: string }> }) {
   await connection(); // อ่านข้อมูลจริงทุกครั้ง (Next 16 cacheComponents)
   const can = await controlPerms();
   if (!can.view) return null; // ไม่มีสิทธิ์ → ไม่ดึงข้อมูล (layout แสดงข้อความแจ้ง)
@@ -20,9 +31,27 @@ async function RegisterPageContent({ searchParams }: { searchParams: Promise<{ q
   const month = sp.month ?? (sp.q ? "" : String(now.getMonth() + 1));
   const { rows, total, page, pages } = await listQuotations({ ...sp, year, month });
   const by = now.getFullYear() + 543;
+  // มาจาก ใบเสนอราคา › พิมพ์ / บันทึก PDF: ?saved=<เลข QT>&pdf=<ลิงก์ไฟล์ใน SharePoint | off>
+  const saved = sp.saved?.slice(0, 40);
+  const pdfUrl = safeSharePointUrl(sp.pdf);
   return (
     <>
       <PageHead title="รายการใบเสนอราคา" year={false} />
+      {saved && (
+        <div role="status" className="panel" style={{ marginBottom: 16, padding: "14px 20px", background: "#e7f4ee", color: "#1b6e3c", fontWeight: 600 }}>
+          บันทึกใบเสนอราคา {saved} แล้ว
+          {pdfUrl ? (
+            <>
+              {" · บันทึก PDF แล้ว · "}
+              <a href={pdfUrl} target="_blank" rel="noreferrer" style={{ color: "inherit", textDecoration: "underline" }}>เปิดไฟล์ PDF</a>
+            </>
+          ) : sp.pdf === "off" ? (
+            " · ไม่ได้บันทึก PDF (ปิดการบันทึกอัตโนมัติไว้ที่ ตั้งค่าการจัดเก็บข้อมูล)"
+          ) : (
+            " · บันทึก PDF แล้ว"
+          )}
+        </div>
+      )}
       <div className="panel">
         {/* สำรอง (ส่งออก) ต้องมีสิทธิ์แก้ไขระบบควบคุมบริษัท */}
         {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- ดาวน์โหลดไฟล์จาก API ไม่ใช่หน้าเว็บ */}

@@ -429,3 +429,8 @@ body:has(.docs) .cc-rail { padding: 8px 4px; }
 .cust-sub .clip { display: inline-block; max-width: 240px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
 .cust-wait { padding: 24px 0; text-align: center; }
 @media (max-width: 900px) { .cust-stats { grid-template-columns: repeat(2, 1fr); } }
+
+/* วงกลมหมุน (Loading) — ใบเสนอราคา › พิมพ์ / บันทึก PDF */
+.cc-spin { width: 28px; height: 28px; border-radius: 50%; border: 3px solid #cfe5e4; border-top-color: var(--primary); animation: cc-spin .8s linear infinite; flex: none; }
+@keyframes cc-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .cc-spin { animation-duration: 2.4s; } }

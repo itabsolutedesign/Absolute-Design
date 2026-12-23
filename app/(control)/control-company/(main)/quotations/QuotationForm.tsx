@@ -47,6 +47,7 @@ export default function QuotationForm({ customers, nextSeq, edit, can = { create
   const [wht, setWht] = useState(str(edit?.whtRate ?? 0));
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
+  const [loading, setLoading] = useState<string | null>(null); // ข้อความหน้าต่าง Loading ตอนบันทึก + สร้าง PDF
 
   const customer = customers.find((c) => c.id === customerId);
   const filtered = useMemo(() => {
@@ -82,29 +83,73 @@ export default function QuotationForm({ customers, nextSeq, edit, can = { create
   // ใบเดิม = ต้องมีสิทธิ์แก้ไข · ใบใหม่ = ต้องมีสิทธิ์เพิ่ม
   const canSave = id ? can.edit : can.create;
 
-  /** บันทึก แล้ว (ถ้าระบุ) เปิดหน้าพิมพ์ในแท็บใหม่ */
+  /**
+   * preview = บันทึก แล้วเปิดหน้าดูใบเสนอราคาในแท็บใหม่
+   * print = บันทึก → สร้าง PDF ฝั่งเซิร์ฟเวอร์ (เก็บลง SharePoint / OneDrive) → ไปหน้ารายการใบเสนอราคา (ไม่เปิดแท็บใหม่)
+   */
   const submit = (mode: "preview" | "print") => {
     if (!canSave) return;
-    const win = window.open("about:blank", "_blank");
+    const win = mode === "preview" ? window.open("about:blank", "_blank") : null;
     const input: QuotationInput = {
       id, date, yearBE: n(yearBE), month: n(month), seq: seq ? n(seq) : null, revise: n(revise),
       customerId: customerId || null, validity: validity || null, paymentTerm: payment || null,
       discountType: discType, discountValue: n(discount), whtRate: n(wht),
       items: items.map((i) => ({ detail: i.detail, workType: i.workType || null, qty: n(i.qty), unit: i.unit || null, unitPrice: n(i.price), unitCost: i.cost === "" ? null : n(i.cost) })),
     };
+    setMsg(null);
+    if (mode === "print") setLoading("กำลังบันทึกใบเสนอราคา...");
     start(async () => {
       const r = await saveQuotation(input);
-      if (!r.ok) { win?.close(); setMsg({ ok: false, text: r.error }); return; }
+      if (!r.ok) { win?.close(); setLoading(null); setMsg({ ok: false, text: r.error }); return; }
       setId(r.id);
       setSeq(r.number.split(" - ")[1].replace(/^0+/, ""));
-      setMsg({ ok: true, text: `บันทึก ${r.number} แล้ว` });
       router.replace(`/control-company/quotations?id=${r.id}`);
-      if (win) win.location.href = `/control-company/print/quotations/${r.id}${mode === "preview" ? "?preview=1" : ""}`;
+      if (mode === "preview") {
+        setMsg({ ok: true, text: `บันทึก ${r.number} แล้ว` });
+        if (win) win.location.href = `/control-company/print/quotations/${r.id}?preview=1`;
+        return;
+      }
+
+      setLoading(`กำลังสร้าง PDF ${r.number}...`);
+      try {
+        const res = await fetch("/api/control-company/print-pdf", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ kind: "quotations", id: r.id }),
+        });
+        const d = (await res.json().catch(() => ({}))) as { ok?: boolean; skipped?: boolean; message?: string; name?: string; folder?: string; webUrl?: string | null };
+        if (!res.ok || !d.ok) throw new Error(d.message || `สร้าง PDF ไม่สำเร็จ (HTTP ${res.status})`);
+        // ไปหน้ารายการ เปิดที่ปี/เดือนของใบนี้ และแจ้งผล
+        const q = new URLSearchParams({ year: String(input.yearBE), month: String(input.month), saved: r.number });
+        if (d.skipped) q.set("pdf", "off");
+        else if (d.webUrl) q.set("pdf", d.webUrl);
+        router.push(`/control-company/register?${q}`);
+      } catch (e) {
+        setLoading(null);
+        setMsg({ ok: false, text: `บันทึก ${r.number} แล้ว แต่สร้าง PDF ไม่สำเร็จ: ${(e as Error).message}` });
+      }
     });
   };
 
   return (
     <div className="panel" style={{ padding: "16px 32px 0" }}>
+      {loading && (
+        <div
+          role="alertdialog"
+          aria-modal="true"
+          aria-busy="true"
+          aria-label={loading}
+          style={{ position: "fixed", inset: 0, zIndex: 100, display: "grid", placeItems: "center", background: "rgba(16,41,43,.45)" }}
+        >
+          <div style={{ background: "#fff", borderRadius: 16, padding: "28px 36px", display: "flex", alignItems: "center", gap: 16, boxShadow: "0 20px 50px rgba(0,0,0,.2)" }}>
+            <span className="cc-spin" aria-hidden="true" />
+            <div>
+              <div style={{ fontWeight: 700 }}>{loading}</div>
+              <div className="small muted" style={{ marginTop: 4 }}>อาจใช้เวลา 5–15 วินาที — ไม่ต้องปิดหน้านี้</div>
+            </div>
+          </div>
+        </div>
+      )}
       <div className="q-tabs">
         <button className={`q-tab ${tab === 0 ? "on" : ""}`} onClick={() => setTab(0)}>กรอกใบเสนอราคา</button>
         <button className={`q-tab ${tab === 1 ? "on" : ""}`} onClick={() => setTab(1)}>คำนวณต้นทุน</button>
@@ -256,9 +301,9 @@ export default function QuotationForm({ customers, nextSeq, edit, can = { create
                 {pending ? "กำลังบันทึก..." : "ดูใบเสนอราคา"}
               </button>
               <button className="btn primary" style={{ width: "100%", marginTop: 12, height: 48 }} disabled={pending} onClick={() => submit("print")}>
-                พิมพ์ / บันทึก PDF
+                {loading ? "กำลังสร้าง PDF..." : "พิมพ์ / บันทึก PDF"}
               </button>
-              <div className="small muted" style={{ textAlign: "center", marginTop: 10 }}>ทั้งสองปุ่มบันทึกลงฐานข้อมูลก่อนเปิดเอกสาร</div>
+              <div className="small muted" style={{ textAlign: "center", marginTop: 10 }}>ทั้งสองปุ่มบันทึกลงฐานข้อมูลก่อน · พิมพ์ / บันทึก PDF จะเก็บไฟล์ PDF แล้วไปหน้ารายการใบเสนอราคา</div>
             </>
           ) : (
             <>
