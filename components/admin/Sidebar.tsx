@@ -66,7 +66,6 @@ const groups: Group[] = [
       { label: "สถิติการเข้าชม", href: "/ab-admin/stats", icon: "chart" },
       { label: "ผู้ใช้งาน", href: "/ab-admin/users", icon: "users" },
       { label: "ระบบควบคุมบริษัท", href: "/control-company", icon: "grid" },
-      { label: "จัดการไฟล์", href: "/ab-admin/files", icon: "folder" },
     ],
   },
   {
@@ -93,7 +92,10 @@ const groups: Group[] = [
     ],
   },
   {
-    items: [{ label: "ตั้งค่าระบบ", href: "/ab-admin/settings", icon: "building" }], // แท็บ: ข้อมูลบริษัท · Key · การจัดเก็บข้อมูล
+    items: [
+      { label: "ตั้งค่าระบบ", href: "/ab-admin/settings", icon: "building" }, // แท็บ: ข้อมูลบริษัท · Key · การจัดเก็บข้อมูล
+      { label: "จัดการไฟล์", href: "/ab-admin/files", icon: "folder" }, // ไฟล์ใน SharePoint ใต้ Root path
+    ],
   },
   {
     separated: true,
