@@ -1,7 +1,7 @@
 import { normalizeFolder } from "@/lib/microsoft/folder";
 
 // ตั้งค่าการจัดเก็บข้อมูล (หน้า /ab-admin/settings/storage) — ใช้ได้ทั้ง client และ server
-// ไฟล์อยู่ที่ <Root path>/<path ย่อย>/[ปี พ.ศ./]<ชื่อไฟล์> ใน SharePoint หรือ OneDrive ที่เชื่อมต่อไว้
+// ไฟล์อยู่ที่ <Root path>/<path ย่อย>/[ปี พ.ศ./[เดือน 01–12/]]<ชื่อไฟล์> ใน SharePoint หรือ OneDrive ที่เชื่อมต่อไว้
 
 export const STORAGE_KINDS = [
   { key: "quotations", label: "ใบเสนอราคา (Quotation)", def: "Quotations", active: true },
@@ -21,12 +21,14 @@ export type StorageKind = (typeof STORAGE_KINDS)[number]["key"];
 export type StorageSettings = {
   paths: Record<StorageKind, string>;
   byYear: boolean; // แยกโฟลเดอร์ย่อยตามปี พ.ศ. (เอกสาร)
+  byMonth: boolean; // แยกโฟลเดอร์ย่อยตามเดือน 01–12 ใต้โฟลเดอร์ปี (ใช้เมื่อ byYear เปิดอยู่)
   autoArchive: boolean; // สั่งพิมพ์แล้วบันทึก PDF อัตโนมัติ
 };
 
 export const DEFAULT_STORAGE: StorageSettings = {
   paths: Object.fromEntries(STORAGE_KINDS.map((k) => [k.key, k.def])) as Record<StorageKind, string>,
   byYear: true,
+  byMonth: true,
   autoArchive: true,
 };
 
@@ -42,6 +44,7 @@ export function readStorage(raw: unknown): StorageSettings {
   return {
     paths,
     byYear: typeof o.byYear === "boolean" ? o.byYear : DEFAULT_STORAGE.byYear,
+    byMonth: typeof o.byMonth === "boolean" ? o.byMonth : DEFAULT_STORAGE.byMonth,
     autoArchive: typeof o.autoArchive === "boolean" ? o.autoArchive : DEFAULT_STORAGE.autoArchive,
   };
 }
@@ -69,5 +72,11 @@ export function parseStorageInput(body: unknown): { root: string; settings: Stor
     if (v === null) return { error: `path ของ ${k.label} ไม่ถูกต้อง` };
     paths[k.key] = v;
   }
-  return { root, settings: { paths, byYear: b.byYear !== false, autoArchive: b.autoArchive !== false } };
+  return { root, settings: { paths, byYear: b.byYear !== false, byMonth: b.byMonth !== false, autoArchive: b.autoArchive !== false } };
+}
+
+/** โฟลเดอร์ย่อยของเอกสาร: <path ย่อย>[/<ปี พ.ศ.>[/<เดือน 01–12>]] — เช่น Quotations/2569/12 */
+export function docFolder(sub: string, yearBE: number, month: number, s: Pick<StorageSettings, "byYear" | "byMonth">): string {
+  const mm = month >= 1 && month <= 12 ? String(month).padStart(2, "0") : "";
+  return [sub, s.byYear ? String(yearBE) : "", s.byYear && s.byMonth ? mm : ""].filter(Boolean).join("/");
 }

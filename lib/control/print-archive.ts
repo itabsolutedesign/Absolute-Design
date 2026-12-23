@@ -2,27 +2,28 @@ import { prisma } from "@/lib/control/db";
 import { getSharePoint, getStorageSettings } from "@/lib/microsoft/settings";
 import { getSiteAndDrive, rootFolder, uploadSmallFile } from "@/lib/control/graph";
 import { renderPrintPdf } from "@/lib/control/pdf";
+import { docFolder } from "@/lib/microsoft/storage-paths";
 import { UserFacingError } from "@/lib/control/errors";
 
 // เก็บ PDF ของทุกเอกสารที่มีหน้าพิมพ์ (/control-company/print/<kind>/<id>) ลง SharePoint หรือ OneDrive (ตามที่ตั้งค่าไว้)
-// ไฟล์อยู่ที่ <Root path>/<path ย่อย>/[<ปี พ.ศ.>/]<เลขเอกสาร>.pdf (ชื่อซ้ำ = เขียนทับด้วยฉบับล่าสุด)
+// ไฟล์อยู่ที่ <Root path>/<path ย่อย>/[<ปี พ.ศ.>/[<เดือน 01–12>/]]<เลขเอกสาร>.pdf เช่น Quotations/2569/12/QT6912 - 003.pdf (ชื่อซ้ำ = เขียนทับด้วยฉบับล่าสุด)
 // path ตั้งที่ หลังบ้าน › ตั้งค่าระบบ › ตั้งค่าการจัดเก็บข้อมูล
 // เพิ่มหน้าพิมพ์ใหม่ → เพิ่มรายการใน PRINT_DOCS ด้วย ชื่อ key ต้องตรงกับโฟลเดอร์ใต้ /control-company/print/
 
-type DocInfo = { number: string; yearBE: number };
+type DocInfo = { number: string; yearBE: number; month: number }; // month = 1–12 (โฟลเดอร์ 01–12)
 
 export const PRINT_DOCS: Record<string, { label: string; storage: "quotations" | "services"; find: (id: string) => Promise<DocInfo | null> }> = {
   quotations: {
     label: "ใบเสนอราคา",
     storage: "quotations",
-    find: (id) => prisma.quotation.findUnique({ where: { id }, select: { number: true, yearBE: true } }),
+    find: (id) => prisma.quotation.findUnique({ where: { id }, select: { number: true, yearBE: true, month: true } }), // QT6912 → 2569 / 12
   },
   services: {
     label: "Service Report",
     storage: "services",
     find: async (id) => {
       const r = await prisma.serviceReport.findUnique({ where: { id }, select: { number: true, date: true } });
-      return r && { number: r.number, yearBE: r.date.getUTCFullYear() + 543 };
+      return r && { number: r.number, yearBE: r.date.getUTCFullYear() + 543, month: r.date.getUTCMonth() + 1 };
     },
   },
 };
@@ -55,7 +56,8 @@ export async function archivePrintPdf(
 
   const pdf = await renderPrintPdf(`/control-company/print/${kind}/${id}`, sessionToken, userKey, requestOrigin);
   const name = `${safeName(doc.number)}.pdf`;
-  const folder = [store.paths[def.storage], store.byYear ? String(doc.yearBE) : ""].filter(Boolean).join("/");
+  // <path ย่อย>/<ปี พ.ศ.>/<เดือน>/ — SharePoint สร้างโฟลเดอร์ที่ยังไม่มีให้เองตอนอัปโหลด
+  const folder = docFolder(store.paths[def.storage], doc.yearBE, doc.month, store);
   const body = pdf.buffer.slice(pdf.byteOffset, pdf.byteOffset + pdf.byteLength) as ArrayBuffer;
   // ไฟล์ PDF ของเอกสารเดียวกันตั้งใจให้ทับฉบับเดิม (ชื่อไฟล์ = เลขเอกสาร ระบบตั้งเอง)
   const item = await uploadSmallFile(name, body, folder || "/", { conflict: "replace", contentType: "application/pdf" }); // "/" = Root path

@@ -6,25 +6,27 @@ import { normalizeFolder } from "@/lib/microsoft/folder";
 import { ROOT_REQUIRED, STORAGE_KINDS, type StorageKind } from "@/lib/microsoft/storage-paths";
 
 // ฟอร์มตั้งค่าการจัดเก็บข้อมูล (หน้า /ab-admin/settings/storage)
-// ไฟล์อยู่ที่ <Root path>/<path ย่อย>/[ปี พ.ศ./]<ชื่อไฟล์>
+// ไฟล์อยู่ที่ <Root path>/<path ย่อย>/[ปี พ.ศ./[เดือน/]]<ชื่อไฟล์>
 
 type Data = {
   root: string;
   paths: Record<StorageKind, string>;
   byYear: boolean;
+  byMonth: boolean;
   autoArchive: boolean;
   connected: boolean;
   rootRequired?: boolean; // เปิดใช้งาน SharePoint / OneDrive อยู่ → Root path ห้ามว่าง
   place: string;
   location: string;
 };
-type Form = Pick<Data, "root" | "paths" | "byYear" | "autoArchive">;
+type Form = Pick<Data, "root" | "paths" | "byYear" | "byMonth" | "autoArchive">;
 
 const inputBase =
   "h-11 w-full rounded-lg border border-[#c4d7d7] bg-white px-3.5 font-mono text-sm text-[#10292b] placeholder:text-[#8aa0a2] " +
   "focus-visible:border-[#008080] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#008080]/30";
-const pick = (d: Data): Form => ({ root: d.root, paths: d.paths, byYear: d.byYear, autoArchive: d.autoArchive });
+const pick = (d: Data): Form => ({ root: d.root, paths: d.paths, byYear: d.byYear, byMonth: d.byMonth, autoArchive: d.autoArchive });
 const yearBE = new Date().getFullYear() + 543;
+const monthMM = String(new Date().getMonth() + 1).padStart(2, "0");
 
 function Section({ title, desc, children }: { title: string; desc: string; children: React.ReactNode }) {
   return (
@@ -64,7 +66,10 @@ export default function StorageSettings() {
   const dirty = JSON.stringify(form) !== JSON.stringify(pick(data));
   const clean = (p: string) => normalizeFolder(p) ?? p;
   const full = (sub: string, year: boolean) =>
-    "/" + [clean(form.root), clean(sub), year && form.byYear ? String(yearBE) : ""].filter(Boolean).join("/");
+    "/" +
+    [clean(form.root), clean(sub), year && form.byYear ? String(yearBE) : "", year && form.byYear && form.byMonth ? monthMM : ""]
+      .filter(Boolean)
+      .join("/");
   const setPath = (k: StorageKind, v: string) => {
     setForm((f) => (f ? { ...f, paths: { ...f.paths, [k]: v } } : f));
     setNotice(null);
@@ -201,6 +206,22 @@ export default function StorageSettings() {
             <span>
               <span className="font-medium">แยกโฟลเดอร์ตามปี พ.ศ.</span>
               <span className="block text-sm text-[#53696b]">เช่น Quotations/{yearBE}/QT-xxx.pdf</span>
+            </span>
+          </label>
+          <label className={`ml-8 flex items-start gap-3 ${form.byYear ? "cursor-pointer" : "cursor-not-allowed opacity-50"}`}>
+            <input
+              type="checkbox"
+              checked={form.byYear && form.byMonth}
+              disabled={!form.byYear}
+              onChange={(e) => setForm({ ...form, byMonth: e.target.checked })}
+              className="mt-0.5 h-5 w-5 accent-[#008080]"
+            />
+            <span>
+              <span className="font-medium">แยกโฟลเดอร์ย่อยตามเดือน (01–12)</span>
+              <span className="block text-sm text-[#53696b]">
+                เช่น Quotations/{yearBE}/{monthMM}/QT{String(yearBE).slice(2)}
+                {monthMM} - 001.pdf · ระบบสร้างโฟลเดอร์ปี/เดือนให้อัตโนมัติ
+              </span>
             </span>
           </label>
         </div>
