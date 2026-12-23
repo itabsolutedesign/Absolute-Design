@@ -35,6 +35,16 @@ function Block({ b }: { b: HelpBlock }) {
         <Rich text={b.text} />
       </div>
     );
+  if (b.type === "image")
+    return (
+      <figure>
+        <a href={b.src} target="_blank" rel="noreferrer" title="เปิดรูปขนาดเต็ม" className="block overflow-hidden rounded-2xl border border-[#d4e3e3] bg-white">
+          {/* eslint-disable-next-line @next/next/no-img-element -- แผนภาพ SVG ใน public/help (ไม่ต้องย่อรูป) */}
+          <img src={b.src} alt={b.alt} loading="lazy" className="h-auto w-full" />
+        </a>
+        {b.caption && <figcaption className="mt-2 text-center text-sm text-[#53696b]">{b.caption}</figcaption>}
+      </figure>
+    );
   if (b.type === "steps" || b.type === "list")
     return (
       <div>

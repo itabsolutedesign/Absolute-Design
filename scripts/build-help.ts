@@ -11,8 +11,17 @@ const rich = (s: string) =>
     .map((p) => (p.kind === "bold" ? `<strong>${esc(p.text)}</strong>` : p.kind === "code" ? `<code>${esc(p.text)}</code>` : esc(p.text)))
     .join("");
 
+/** รูปใน public/ → ฝังเป็น data URI (ไฟล์คู่มือ HTML ไฟล์เดียว เปิดได้โดยไม่ต้องมีเว็บ) */
+const dataUri = (src: string) => {
+  const file = readFileSync(join(root, "public", src.replace(/^\/+/, "")));
+  const mime = src.endsWith(".svg") ? "image/svg+xml" : src.endsWith(".png") ? "image/png" : "image/jpeg";
+  return `data:${mime};base64,${file.toString("base64")}`;
+};
+
 function block(b: HelpBlock): string {
   if (b.type === "text") return `<p>${rich(b.text)}</p>`;
+  if (b.type === "image")
+    return `<figure style="margin:0"><img src="${dataUri(b.src)}" alt="${esc(b.alt)}" style="width:100%;height:auto;border:1px solid #d4e3e3;border-radius:16px">${b.caption ? `<figcaption style="text-align:center;font-size:14px;color:#53696b;margin-top:8px">${esc(b.caption)}</figcaption>` : ""}</figure>`;
   if (b.type === "note")
     return `<div class="note ${b.tone === "warn" ? "warn" : ""}"><b>${b.tone === "warn" ? "ระวัง" : "เคล็ดลับ"}</b> ${rich(b.text)}</div>`;
   const title = "title" in b && b.title ? `<h3>${esc(b.title)}</h3>` : "";
