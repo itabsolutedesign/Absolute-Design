@@ -4,6 +4,7 @@ import { productImageUrl } from "@/lib/control/product-images";
 import type { DocKind, DocStatus, JobStatus, Prisma, WarrantyStatus } from "@/lib/control/db";
 import { prisma } from "@/lib/control/db";
 import { docStatusLabel } from "@/lib/control/forms";
+import { REF_SOURCES, type RefOption } from "@/lib/control/doc-calc";
 
 // ---------------------------------------------------------------- helpers
 export const num = (v: Prisma.Decimal | number | null | undefined) => (v == null ? 0 : Number(v));
@@ -312,6 +313,20 @@ export async function serviceLinkOptions() {
     reports: reports.map((x) => ({ value: x.id, label: `${x.number} · ${x.customer.name}` })),
   };
 }
+/** เอกสารที่เลือกอ้างอิงได้ในใบวางบิล / ใบเสร็จ / ใบสำคัญจ่าย (ยังไม่ยกเลิก · ยังไม่ปิด) */
+export async function docRefOptions(kind: DocKind): Promise<RefOption[]> {
+  const kinds = REF_SOURCES[kind] as DocKind[] | undefined;
+  if (!kinds) return [];
+  const open: DocStatus[] = kind === "RECEIPT" ? ["PENDING", "APPROVED", "DRAFT"] : kind === "BILLING" ? ["PENDING", "APPROVED", "RECEIPT_ISSUED", "DRAFT"] : ["PENDING", "APPROVED", "ISSUED", "RECEIVED", "RECEIPT_ISSUED", "AWAITING_PAYMENT", "AWAITING_APPROVAL"];
+  const xs = await prisma.document.findMany({
+    where: { kind: { in: kinds }, status: { in: open } }, orderBy: [{ date: "desc" }, { number: "desc" }], take: 500,
+    select: { id: true, kind: true, number: true, date: true, partyName: true, customerId: true, supplierId: true, subtotal: true, vat: true, total: true, whtAmount: true },
+  });
+  return xs.map((x) => ({
+    id: x.id, label: `${x.number} · ${dmy(x.date)} · ${x.partyName}`, partyId: x.customerId ?? x.supplierId,
+    subtotal: num(x.subtotal), vat: num(x.vat), total: num(x.total), wht: num(x.whtAmount),
+  }));
+}
 export async function jobSelectOptions() {
   const xs = await prisma.job.findMany({ orderBy: { createdAt: "desc" }, take: 300, select: { id: true, title: true, poNumber: true } });
   return xs.map((x) => ({ value: x.id, label: `${x.poNumber ?? "ยังไม่มี PO"} · ${x.title}` }));
@@ -337,7 +352,7 @@ export async function listDocuments(kind: DocKind, { q: qIn, page, status: statu
     prisma.document.aggregate({ where, _sum: { total: true, whtAmount: true } }),
     prisma.document.findMany({
       where, orderBy: [{ date: "desc" }, { number: "desc" }], skip: (p - 1) * PAGE_SIZE, take: PAGE_SIZE,
-      include: { whtLines: { orderBy: { lineNo: "asc" } } },
+      include: { whtLines: { orderBy: { lineNo: "asc" } }, items: { orderBy: { lineNo: "asc" } } },
     }),
   ]);
   return {
@@ -348,6 +363,17 @@ export async function listDocuments(kind: DocKind, { q: qIn, page, status: statu
       const whtLines = r.whtLines.length
         ? r.whtLines.map((l) => ({ incomeType: l.incomeType, amount: num(l.amount), rate: num(l.rate) }))
         : [{ incomeType: "", amount: num(r.subtotal), rate: num(r.whtRate) || 3 }];
+      // รายการสินค้า/บริการ: เอกสารเก่าที่ยังไม่มีรายการ → แถวเดียวจากยอดเดิม
+      const refIds = r.items.map((i) => i.refDocumentId).filter((x): x is string => !!x);
+      const items = {
+        mode: refIds.length ? "refs" : "items",
+        priceMode: num(r.vat) === 0 && num(r.subtotal) > 0 ? "NONE" : r.priceMode,
+        discountType: r.discountType, discountValue: num(r.discountValue), whtRate: num(r.whtRate), whtBase: r.whtBase == null ? null : num(r.whtBase),
+        lines: r.items.length && !refIds.length
+          ? r.items.map((i) => ({ description: i.description, qty: num(i.qty), unit: i.unit ?? "", unitPrice: num(i.unitPrice) }))
+          : refIds.length ? [] : [{ description: (r.note ?? "").split("\n")[0].slice(0, 200) || "รายการ", qty: 1, unit: "", unitPrice: num(r.subtotal) }],
+        refIds,
+      };
       return {
         id: r.id, date: dmy(r.date), no: r.number, refs: r.refs ?? undefined, party: r.partyName,
         due: isWht ? r.whtForm ?? "—" : kind === "EXPENSE" ? r.category ?? "—" : dmy(r.dueDate) || "—",
@@ -358,6 +384,7 @@ export async function listDocuments(kind: DocKind, { q: qIn, page, status: statu
           status: r.status, subtotal: num(r.subtotal), vatRate: num(r.subtotal) ? String(Math.round((num(r.vat) / num(r.subtotal)) * 100)) : "7",
           whtRate: String(num(r.whtRate)), whtForm: r.whtForm ?? (isWht ? "ภ.ง.ด.3" : null), whtLines: isWht ? JSON.stringify(whtLines) : null,
           jobId: r.jobId, refs: r.refs, description: r.note,
+          items: isWht ? null : JSON.stringify(items),
           paidAt: r.paidAt ? iso(r.paidAt) : null, paidAmount: r.paidAmount == null ? null : num(r.paidAmount), payChannel: r.payChannel,
         },
       };

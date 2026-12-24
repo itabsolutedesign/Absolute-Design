@@ -4,19 +4,23 @@ import { useState, useTransition } from "react";
 import Modal from "./Modal";
 import { DatePicker, DayRangePicker, LogoInput, PhotoInput } from "./Pickers";
 import WhtLinesInput from "./WhtLinesInput";
+import DocItemsInput from "./DocItemsInput";
+import type { RefOption } from "@/lib/control/doc-calc";
 
 export type ActionResult = { ok: true; message?: string; redirect?: string } | { ok: false; error: string };
 
 export type Field = {
   name: string;
   label: string;
-  type?: "text" | "number" | "date" | "textarea" | "select" | "email" | "checkbox" | "file" | "dayrange" | "image" | "photo" | "whtlines";
+  type?: "text" | "number" | "date" | "textarea" | "select" | "email" | "checkbox" | "file" | "dayrange" | "image" | "photo" | "whtlines" | "docitems";
   accept?: string;
   options?: { value: string; label: string }[];
   required?: boolean;
   placeholder?: string;
   span?: 1 | 2 | 3; // 2 ขึ้นไป = เต็มแถว (กริด 2 คอลัมน์ตามต้นฉบับ)
   hint?: string;
+  refOptions?: RefOption[]; // docitems: เอกสารที่เลือกอ้างอิงได้
+  refLabel?: string;
 };
 
 /** ปุ่ม + ฟอร์มในกล่องป๊อปอัป ส่งข้อมูลไปที่ server action */
@@ -104,6 +108,8 @@ export default function FormModal({
                       <LogoInput id={`f-${f.name}`} name={f.name} defaultValue={val(f.name)} />
                     ) : f.type === "whtlines" ? (
                       <WhtLinesInput id={`f-${f.name}`} name={f.name} defaultValue={val(f.name)} />
+                    ) : f.type === "docitems" ? (
+                      <DocItemsInput id={`f-${f.name}`} name={f.name} defaultValue={val(f.name)} refOptions={f.refOptions} refLabel={f.refLabel} />
                     ) : f.type === "photo" ? (
                       <PhotoInput id={`f-${f.name}`} name={f.name} defaultValue={val(f.name)} />
                     ) : f.type === "file" ? (
