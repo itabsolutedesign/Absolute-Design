@@ -68,9 +68,13 @@ export default function FormModal({
     start(async () => {
       const r = await action(fd);
       if (!r.ok) return setError(r.error);
-      setOpen(false);
-      if (r.redirect) router.push(r.redirect);
-      else router.refresh();
+      // ปิด Modal พร้อมกับข้อมูลใหม่: รวมการปิดและการโหลดข้อมูลไว้ใน transition เดียว
+      // → Modal ค้างแสดง "กำลังบันทึก" จนตารางได้ข้อมูลใหม่ แล้วปิดพร้อมตารางอัปเดตในจังหวะเดียว (ไม่ต้องกดรีเฟรช)
+      start(() => {
+        setOpen(false);
+        if (r.redirect) router.push(r.redirect);
+        else router.refresh();
+      });
     });
   };
 

@@ -32,11 +32,14 @@ export function ActionMenu({ items, label = "•••", className = "btn icon" 
   const exec = (it: Extract<MenuItem, { run: unknown }>) => {
     start(async () => {
       const r = await it.run();
-      setAsk(null);
-      if (!r.ok) return setMsg(r.error);
-      if (r.redirect) router.push(r.redirect);
-      else router.refresh();
-      if (r.message) setMsg(r.message);
+      if (!r.ok) { setAsk(null); return setMsg(r.error); }
+      // ปิดกล่องยืนยันพร้อมข้อมูลใหม่ (ดู FormModal)
+      start(() => {
+        setAsk(null);
+        if (r.redirect) router.push(r.redirect);
+        else router.refresh();
+        if (r.message) setMsg(r.message);
+      });
     });
   };
 
@@ -85,10 +88,13 @@ export function ActionButton({ label, run, confirm, className = "btn sm", style,
   const router = useRouter();
   const exec = () => start(async () => {
     const r = await run();
-    setAsk(false);
-    if (!r.ok) return setMsg(r.error);
-    if (r.redirect) router.push(r.redirect); else router.refresh();
-    if (r.message) setMsg(r.message);
+    if (!r.ok) { setAsk(false); return setMsg(r.error); }
+    // ปิดกล่องยืนยันพร้อมข้อมูลใหม่ (ดู FormModal)
+    start(() => {
+      setAsk(false);
+      if (r.redirect) router.push(r.redirect); else router.refresh();
+      if (r.message) setMsg(r.message);
+    });
   });
   return (
     <>
@@ -120,7 +126,11 @@ export function StatusSelect({ value, options, onChange, className = "select sof
       <select value={v} disabled={pending} aria-label="สถานะ" onChange={(e) => {
         const nv = e.target.value, old = v;
         setV(nv);
-        start(async () => { const r = await onChange(nv); if (!r.ok) { setV(old); alert(r.error); } else router.refresh(); });
+        start(async () => {
+          const r = await onChange(nv);
+          if (!r.ok) { setV(old); alert(r.error); return; }
+          start(() => router.refresh()); // ค้างสถานะ "กำลังบันทึก" จนข้อมูลทั้งหน้าอัปเดต
+        });
       }}>
         {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>

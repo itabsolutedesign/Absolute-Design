@@ -224,7 +224,7 @@ export default function QuotationForm({ customers, nextSeq, edit, can = { create
                   </div>
                 </div>
                 <button className="btn" style={{ marginTop: 2, color: "var(--muted)" }} type="button" disabled={!customer || pending || !can.edit}
-                  onClick={() => customer && start(async () => { await togglePinCustomer(customer.id); router.refresh(); })}>
+                  onClick={() => customer && start(async () => { await togglePinCustomer(customer.id); start(() => router.refresh()); })}>
                   {customer?.pinned ? "★ เลิกปักหมุดลูกค้านี้" : "☆ ปักหมุดลูกค้าที่ใช้บ่อย"}
                 </button>
                 <div className="note-box">
