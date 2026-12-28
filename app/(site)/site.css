@@ -134,3 +134,542 @@ h1[data-astro-cid-wvoby4lr],h3[data-astro-cid-wvoby4lr]{text-wrap:balance}
 .case-thumbnails[data-astro-cid-53auzzrf] button[data-media-kind=video]{position:relative}
 .case-thumb-play{position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-size:18px;text-shadow:0 1px 4px #0008;pointer-events:none}
 .case-main-photo[data-astro-cid-53auzzrf] video{width:100%;max-height:75vh;display:block}
+
+/* ═════════ Demo V148 (ชุดส่งต่อ 28 ธ.ค. 2026) ═════════
+   กฎด้านล่างคัดจาก homepage-trial-v148: cover-consistency.css (ทุกหน้า), original-trial.css (กรอบ CTA หน้าแรก)
+   และสไตล์เฉพาะหน้าที่ฝังใน HTML ของ Demo (เฉพาะกฎที่ยังไม่มีในไฟล์นี้) — ลำดับสำคัญ: กฎหลังแทนกฎก่อน */
+
+/* ── หน้าแรก (home-th.html) — Demo ใช้ data-astro-cid-ocgjxlby, หน้าเว็บนี้ใช้ 6o27kgmg ── */
+.hero-stage[data-astro-cid-6o27kgmg]>img[data-astro-cid-6o27kgmg]{-o-object-fit:cover;object-fit:cover;-o-object-position:center 54%;object-position:center 54%;background:#edf3f3}
+.profile-headline[data-astro-cid-6o27kgmg]{letter-spacing:-.035em;color:#0f172a;text-shadow:none;filter:none;margin:0;font-family:Prompt,sans-serif;font-size:clamp(1.65rem,2.7vw,2.8rem);font-weight:900;line-height:1.4}
+.headline-line[data-astro-cid-6o27kgmg]{display:block}
+.headline-support[data-astro-cid-6o27kgmg]{letter-spacing:0;margin-top:.5rem;font-size:.65em;font-weight:700;line-height:1.6}
+.cnc-accent[data-astro-cid-6o27kgmg]{color:teal;-webkit-text-stroke:1px white;paint-order:stroke fill;text-shadow:-2px -2px #fff,2px -2px #fff,-2px 2px #fff,2px 2px #fff,0 3px 10px #00808026}
+.hero-subtitle[data-astro-cid-6o27kgmg]{text-shadow:none}
+.hero-subtitle[data-astro-cid-6o27kgmg] .support-line[data-astro-cid-6o27kgmg]{line-height:1.9;display:block}
+.hero-stage[data-astro-cid-6o27kgmg]{isolation:isolate;min-height:520px}
+.hero-content[data-astro-cid-6o27kgmg]{width:100%;max-width:1100px}
+.hero-copy[data-astro-cid-6o27kgmg]{position:relative}
+.hero-logo-layer[data-astro-cid-6o27kgmg]{z-index:1;opacity:.24;pointer-events:none;width:min(68vw,420px);position:absolute;top:calc(50% + 42px);left:50%;transform:translate(-50%,-50%)}
+.hero-logo-layer[data-astro-cid-6o27kgmg] .dimensional-logo{width:100%;max-width:none}
+.profile-headline[data-astro-cid-6o27kgmg]{text-shadow:-1px -1px #fff,1px -1px #fff,-1px 1px #fff,1px 1px #fff,0 3px 18px #ffffffe6}
+.headline-support[data-astro-cid-6o27kgmg]{margin-top:1rem}
+.hero-subtitle[data-astro-cid-6o27kgmg]{text-shadow:-1px -1px #fff,1px 1px #fff,0 1px 6px #fff,0 0 16px #fff;max-width:760px;margin-inline:auto}
+@media (width>=1024px){.profile-headline[data-astro-cid-6o27kgmg]{font-size:clamp(2.3rem,3.1vw,3.5rem);line-height:1.4}.profile-headline[data-astro-cid-6o27kgmg]>.headline-line[data-astro-cid-6o27kgmg]:not(.headline-support){white-space:nowrap}.headline-support[data-astro-cid-6o27kgmg]{font-size:.48em}.support-line[data-astro-cid-6o27kgmg]{display:inline}}
+@media (width<=1023px){.hero-stage[data-astro-cid-6o27kgmg]{min-height:auto}.hero-logo-layer[data-astro-cid-6o27kgmg]{opacity:.2;width:min(72vw,360px);top:calc(50% + 32px)}}
+@media (width<=480px){.hero-logo-layer[data-astro-cid-6o27kgmg]{opacity:.16;width:min(80vw,290px);top:calc(50% + 26px)}}
+.hero-copy[data-astro-cid-6o27kgmg]{gap:24px;display:grid}
+.hero-copy[data-astro-cid-6o27kgmg]>[data-astro-cid-6o27kgmg]{margin-block:0!important}
+main .site-cover[data-astro-cid-6o27kgmg].hero-stage .profile-headline[data-astro-cid-6o27kgmg]{letter-spacing:0!important;filter:none!important;text-shadow:none!important;-webkit-text-stroke:0!important;font-size:44px!important;line-height:1.45!important}
+main .site-cover[data-astro-cid-6o27kgmg].hero-stage .hero-subtitle[data-astro-cid-6o27kgmg]{gap:6px;max-width:900px;font-weight:500;display:grid;text-shadow:none!important;font-size:18px!important;line-height:1.9!important}
+.hero-subtitle[data-astro-cid-6o27kgmg] .support-line[data-astro-cid-6o27kgmg]{text-wrap:balance}
+.hero-subtitle[data-astro-cid-6o27kgmg] .hero-benefit[data-astro-cid-6o27kgmg]{color:#006f70;margin-top:12px;font-size:21px;font-weight:700;line-height:1.65}
+@media (width<=767px){.hero-copy[data-astro-cid-6o27kgmg]{gap:20px}main .site-cover[data-astro-cid-6o27kgmg].hero-stage .profile-headline[data-astro-cid-6o27kgmg]{font-size:30px!important;line-height:1.5!important}main .site-cover[data-astro-cid-6o27kgmg].hero-stage .hero-subtitle[data-astro-cid-6o27kgmg]{gap:8px;font-size:16px!important;line-height:1.85!important}.hero-subtitle[data-astro-cid-6o27kgmg] .hero-benefit[data-astro-cid-6o27kgmg]{margin-top:8px;font-size:18px;line-height:1.75}}
+@media (width<=380px){main .site-cover[data-astro-cid-6o27kgmg].hero-stage .profile-headline[data-astro-cid-6o27kgmg]{font-size:28px!important}}
+.hero-stage>img.absolute.inset-0{opacity:.23!important}
+
+/* ── เกี่ยวกับเรา (about-th.html — กล่อง One Stop ชุดนี้มีเฉพาะหน้าไทย หน้า EN ของ Demo ไม่มี) ── */
+html[lang="th"] .about-container.capabilities-summary{max-width:1360px!important}
+html[lang="th"] .capabilities-summary .one-stop-copy h2{max-width:none!important}
+@media(min-width:1280px){html[lang="th"] .about-container.capabilities-summary{grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)!important;gap:36px!important;padding-inline:32px!important}html[lang="th"] .capabilities-summary .one-stop-copy h2{white-space:nowrap}}
+@media(min-width:768px) and (max-width:1279px){html[lang="th"] .about-container.capabilities-summary{grid-template-columns:minmax(0,1fr)!important}html[lang="th"] .capabilities-summary .one-stop-copy h2{white-space:nowrap}}
+@media(max-width:767px){html[lang="th"] .capabilities-summary .one-stop-copy h2{white-space:normal}}
+.ads-online-support{display:flex;align-items:flex-start;gap:18px;margin-top:28px;padding:25px 28px;border:1px solid #cfe5e1;border-left:4px solid #008080;border-radius:12px;background:#eef7f5}
+.ads-support-icon{display:flex;align-items:center;justify-content:center;color:#008080;background:#dcefeb;width:46px;height:46px;border-radius:11px;flex-shrink:0}
+.ads-online-support h3{font-size:19px;font-weight:600;color:#143b3b;margin:0 0 8px;line-height:1.6;text-shadow:none;-webkit-text-stroke:0}
+.ads-online-support p{font-size:16px;line-height:1.85;color:#475569;margin:0}
+@media(max-width:640px){.ads-online-support{gap:13px;padding:20px 17px;margin-top:20px}.ads-support-icon{width:38px;height:38px}.ads-online-support h3{font-size:17px}.ads-online-support p{font-size:14px}}
+.process-grid li[data-astro-cid-hc5zm7cu]{background:linear-gradient(135deg,#edf7f5,#e4f2ef)!important;border-color:#c9e2dc!important;box-shadow:0 4px 12px #07545308}
+.process-grid .step-number[data-astro-cid-hc5zm7cu]{background:#c9e8e1!important;color:#006c67!important}
+.ads-online-support{background:linear-gradient(135deg,#e8f5f1,#dcefea)!important;border-color:#bdddd4!important;border-left-color:#008080!important}
+.ads-support-icon{background:#bcdfd6!important;color:#006c67!important}
+.about-container.capabilities-summary{background:linear-gradient(120deg,#e2f2ed,#edf8f5 60%,#dcefe9)!important;border-color:#badcd2!important;box-shadow:0 8px 24px #0754530c}
+.capabilities-summary .capability-list li[data-astro-cid-hc5zm7cu]{background:#ffffffed!important;border-color:#cce3dc!important}
+.capabilities-summary .capability-number[data-astro-cid-hc5zm7cu]{background:#d9eee7!important;color:#00746c!important}
+.about-cover-wrap>.about-cover-image[data-astro-cid-hc5zm7cu]{opacity:.26!important;filter:saturate(1.22) contrast(1.04)}
+@media(max-width:640px){.about-cover-wrap>.about-cover-image[data-astro-cid-hc5zm7cu]{opacity:.23!important}}
+
+/* ── บริการ (services-th.html) ── */
+main .service-card{background:linear-gradient(135deg,#edf7f5,#e4f2ef)!important;border-color:#c9e2dc!important;box-shadow:0 4px 12px #07545308}
+main .service-card .symbol,main .service-card .bg-teal-50{background:#c9e8e1!important;color:#006c67!important}
+main .service-card .work-photo-gallery{background:#fff;border-radius:12px}
+main .service-card .gallery-main{background:#f7fbfa!important}
+main .service-card{background:linear-gradient(135deg,#dcefe9,#cde6de)!important;border-color:#a8cec2!important;box-shadow:0 4px 14px #0754530d}
+main .service-card .symbol,main .service-card .bg-teal-50{background:#b5dacf!important;color:#005e59!important}
+.onsite-section[data-astro-cid-vi4kiwfv]{width:calc(100% - 48px);max-width:1120px;margin:12px auto 44px;padding:34px 30px;background:linear-gradient(135deg,#dcefe9,#cde6de);border:1px solid #a8cec2;border-radius:18px;box-shadow:0 4px 14px #0754530d;box-sizing:border-box}
+.onsite-layout[data-astro-cid-vi4kiwfv]{max-width:none;gap:30px}
+@media(max-width:640px){.onsite-section[data-astro-cid-vi4kiwfv]{width:calc(100% - 32px);margin:8px auto 30px;padding:25px 20px;border-radius:16px}.onsite-layout[data-astro-cid-vi4kiwfv]{gap:22px}}
+main .service-card{background:linear-gradient(135deg,#e5f3ef,#daede6)!important;border-color:#b6d6cb!important}
+.onsite-section[data-astro-cid-vi4kiwfv]{width:calc(100% - 64px);max-width:1088px;padding:32px;background:linear-gradient(135deg,#e5f3ef,#daede6);border-color:#b6d6cb}
+.onsite-layout[data-astro-cid-vi4kiwfv]>div:first-child{min-width:0}
+.onsite-layout[data-astro-cid-vi4kiwfv] p[data-astro-cid-vi4kiwfv]{max-width:44ch}
+@media(min-width:900px){.onsite-layout[data-astro-cid-vi4kiwfv]{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:32px}.onsite-layout[data-astro-cid-vi4kiwfv]>div:first-child{padding-right:8px}}
+@media(max-width:639px){.onsite-section[data-astro-cid-vi4kiwfv]{width:calc(100% - 40px);padding:24px 20px}.onsite-layout[data-astro-cid-vi4kiwfv] p[data-astro-cid-vi4kiwfv]{max-width:none}}
+
+/* ── สินค้า (products-th.html) ── */
+.ads-products-order-note{max-width:1280px;margin:28px auto 0;padding:0 32px;color:#475569;line-height:1.85;font-size:14px}
+#products-catalog-section{padding-top:28px}
+#products-catalog-section .lg\:col-span-3>.rounded-2xl{background:linear-gradient(135deg,#e5f3ef,#daede6);border-color:#b6d6cb}
+#products-catalog-section .product-card{background:linear-gradient(135deg,#f4faf8,#edf6f2);border-color:#d3e6de}
+@media(max-width:639px){.ads-products-order-note{margin-top:22px;padding:0 24px;line-height:1.9}#products-catalog-section{padding-top:22px}}
+#products-catalog-section .product-card .aspect-video{background:#f0f8f4}
+#products-catalog-section .product-card .product-image{background:transparent;mix-blend-mode:multiply}
+
+/* ── ติดต่อเรา (contact-th.html) ── */
+main .contact-card>.rounded-2xl,main #contact-form{background:linear-gradient(135deg,#e5f3ef,#daede6);border-color:#b6d6cb}
+main .contact-card .contact-channel-links>a{background:#f4faf8;border-color:#bddbd0}
+main .contact-card .contact-channel-links>a:hover{background:#e0f0e9;border-color:#81b9a6}
+main #contact-file-drop{background:#f4faf8;border-color:#a8cdbf}
+main #contact-form :is(input,textarea,select){background-color:#fff}
+
+/* ── กรอบ CTA หน้าแรก (original-trial.css) ── */
+/* Emphasize only the homepage contact section. */
+.ads-contact-cta{padding:16px 24px 56px!important;background:white!important}
+.ads-contact-cta>div{max-width:1200px!important;margin:0 auto;padding:46px 50px!important;background:#07504f;border:1px solid #07504f;border-radius:18px;text-align:left!important;display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:55px;align-items:center}
+.ads-contact-cta h2{color:#fff;font-size:32px;line-height:1.5;font-weight:600;margin:0 0 14px!important;grid-column:1}
+.ads-contact-cta p{color:#d5eae5!important;font-size:15px;line-height:1.9;margin:0!important;max-width:690px;grid-column:1}
+.ads-contact-cta a{grid-column:2;grid-row:1 / 3;display:inline-flex;justify-content:center;align-items:center;gap:22px;padding:17px 27px!important;background:#fff!important;color:#006b68!important;border-radius:9px;white-space:nowrap;font-size:15px;box-shadow:0 4px 16px #002b2920;transition:background .2s,transform .2s}
+.ads-contact-cta a:after{content:'↗';font-size:21px;font-weight:400}
+.ads-contact-cta a:hover{background:#e3f4ee!important;transform:translateY(-2px)}
+.ads-contact-cta a:focus-visible{outline:3px solid #80dcca;outline-offset:5px}
+@media(max-width:900px){.ads-contact-cta>div{padding:34px 32px!important;column-gap:30px}.ads-contact-cta h2{font-size:27px}.ads-contact-cta p{font-size:14px}}
+@media(max-width:640px){.ads-contact-cta{padding:8px 16px 35px!important}.ads-contact-cta>div{display:block;padding:29px 25px!important;border-radius:13px}.ads-contact-cta h2{font-size:25px}.ads-contact-cta p{font-size:13px}.ads-contact-cta a{margin-top:25px;padding:14px 23px!important;font-size:14px}}
+
+
+/* ── ส่วนร่วมทุกหน้า (cover-consistency.css) ── */
+/* Demo V148: common cover treatment. Work photos/videos retain full color. */
+main .site-cover{background-color:#f8fafc!important}
+html body main .site-cover>img.absolute.inset-0,
+html body main .site-cover.about-cover-wrap>img.about-cover-image,
+html body main .site-cover>.work-cover-collage,
+html body main .site-cover>.contact-cover-collage,
+html body main .site-cover>.product-cover-media{
+  opacity:.23!important;
+  filter:saturate(1) contrast(1)!important;
+}
+/* A softer full-width backdrop allows a modest zoom-out without stretching the photo. */
+html body main .product-cover-media{
+  position:absolute;
+  inset:0;
+  overflow:hidden;
+  pointer-events:none;
+}
+html body main .product-cover-media>img{
+  position:absolute!important;
+  top:0!important;
+  height:100%!important;
+  max-width:none!important;
+  object-fit:cover!important;
+  object-position:center 60%!important;
+  opacity:1!important;
+}
+html body main .product-cover-backdrop{
+  left:0;
+  width:100%;
+  filter:blur(12px);
+  transform:scale(1.03);
+}
+html body main .product-cover-media>.product-cover-image{
+  left:5%!important;
+  right:5%!important;
+  width:90%!important;
+  mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent);
+}
+@media(max-width:767px){
+  html body main .product-cover-backdrop{display:none}
+  html body main .product-cover-media>.product-cover-image{
+    left:0!important;
+    right:0!important;
+    width:100%!important;
+    mask-image:none;
+  }
+}
+/* A pale contact cover separates it from the dark teal header. */
+main .site-cover.contact-cover{background:#e5f3ef!important;color:#0f172a!important}
+html body main .contact-cover{
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+}
+html body main .contact-cover-collage{
+  position:absolute;
+  inset:0;
+  z-index:0;
+  display:grid;
+  grid-template-columns:40% 28% 32%;
+  pointer-events:none;
+}
+html body main .contact-cover-collage>img{
+  width:100%;
+  height:100%;
+  min-width:0;
+  min-height:0;
+  padding:16px 20px;
+  object-fit:contain;
+  opacity:1;
+}
+html body main .contact-cover-collage>.contact-cover-simulator{
+  box-sizing:border-box;
+  padding:0;
+  object-fit:contain;
+  object-position:center;
+  transform:translateX(-28px) scale(1.06);
+  transform-origin:center;
+  mask-image:none;
+  -webkit-mask-image:none;
+}
+html body main .contact-cover-inner{
+  position:relative;
+  z-index:1;
+}
+/* Move only the cover logo left to the gap between Simulator and FANUC. */
+html body main .contact-cover-logo{
+  position:relative;
+  left:calc(18vw - min(50vw,576px) + 142px);
+}
+@media(min-width:1024px) and (max-width:1279px){
+  html body main .contact-cover-copy{max-width:calc(68vw - 170px)}
+}
+@media(min-width:768px) and (max-width:1023px){
+  html body main .contact-cover-logo{left:calc(-32vw + 114px)}
+  html body main .contact-cover-copy{max-width:calc(68vw - 150px)}
+}
+@media(max-width:767px){
+  /* Three larger machines form one composition; the small logo sits by the title. */
+  html body main .contact-cover{
+    display:grid;
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:auto clamp(170px,47vw,230px);
+    gap:10px;
+    align-content:center;
+    align-items:center;
+  }
+  html body main .site-cover.contact-cover .contact-cover-inner{
+    display:contents;
+  }
+  html body main .site-cover.contact-cover .contact-cover-copy{
+    grid-column:1/-1;
+    grid-row:1;
+    max-width:none;
+    position:relative;
+    z-index:1;
+  }
+  html body main .site-cover.contact-cover .contact-cover-copy h1{
+    padding-right:68px;
+  }
+  html body main .site-cover.contact-cover .contact-cover-collage{
+    position:relative;
+    inset:auto;
+    grid-column:1;
+    grid-row:2;
+    display:grid;
+    grid-template-columns:minmax(0,35fr) minmax(0,32fr) minmax(0,33fr);
+    gap:0;
+    width:100%;
+    height:100%;
+    opacity:.6!important;
+  }
+  html body main .site-cover.contact-cover .contact-cover-collage>img{
+    grid-row:1;
+    box-sizing:border-box;
+    width:100%;
+    max-width:none;
+    height:100%;
+    padding:0;
+    object-fit:contain;
+    object-position:center bottom;
+    opacity:1;
+  }
+  html body main .site-cover.contact-cover .contact-cover-collage>.contact-cover-cnc{
+    grid-column:1;
+    width:150%;
+    position:relative;
+    z-index:1;
+  }
+  html body main .site-cover.contact-cover .contact-cover-collage>.contact-cover-simulator{
+    grid-column:2;
+    width:118%;
+    justify-self:center;
+    position:relative;
+    z-index:2;
+    padding:0;
+    object-fit:contain;
+    transform:none;
+  }
+  html body main .site-cover.contact-cover .contact-cover-collage>.contact-cover-fanuc{
+    grid-column:3;
+    width:112%;
+    justify-self:end;
+    position:relative;
+    z-index:1;
+  }
+  html body main .site-cover.contact-cover .contact-cover-logo{
+    width:clamp(48px,14vw,56px);
+    position:absolute;
+    top:28px;
+    right:20px;
+    left:auto;
+    z-index:1;
+  }
+}
+/* Layered important rules keep shared cover copy rules from changing this palette. */
+@layer demoCoverCopy{
+  main .site-cover.contact-cover .contact-cover-copy :is(h1,h2,.company-contact-name){color:#0f172a!important}
+  main .site-cover.contact-cover .contact-cover-copy p{color:#334155!important}
+}
+
+/* Crisp hover captions: remove the legacy white outline/glow and avoid moving text. */
+html body[data-page="home"] .ads-trial-gallery #counter,
+html body[data-gallery="portfolio"] .ads-trial-gallery #counter{
+  display:none!important;
+}
+html body main .ads-trial-gallery .caption{
+  transform:none!important;
+  filter:none!important;
+  transition:opacity .16s ease!important;
+}
+html body main .ads-trial-gallery .caption h3{
+  color:#fff!important;
+  font-family:"Prompt",system-ui,sans-serif;
+  font-size:15px;
+  font-weight:600;
+  line-height:1.6;
+  letter-spacing:0;
+  text-shadow:none!important;
+  -webkit-text-stroke:0!important;
+  filter:none!important;
+  transform:none!important;
+}
+
+/* Portfolio categories: pale teal buttons and a clear selected state in both languages. */
+html body main .ads-portfolio-filters .work-filter{
+  background:#e0f0ef!important;
+  border-color:#b2d8d5!important;
+  color:#155e63!important;
+  box-shadow:none!important;
+  transition:background-color .16s ease,border-color .16s ease,color .16s ease!important;
+}
+html body main .ads-portfolio-filters .work-filter:hover{
+  background:#cce6e3!important;
+  border-color:#7fbcb6!important;
+}
+html body main .ads-portfolio-filters .work-filter[aria-pressed="true"]{
+  background:#00858b!important;
+  border-color:#00858b!important;
+  color:#fff!important;
+}
+html body main .ads-portfolio-filters .work-filter[aria-pressed="true"]:hover{
+  background:#006f75!important;
+  border-color:#006f75!important;
+}
+html body main .ads-portfolio-filters .work-filter:focus-visible{
+  outline:3px solid #0f766e!important;
+  outline-offset:3px;
+}
+
+/* Homepage service summaries match the lighter About process-card palette. */
+html body main .readable-services .readable-card{
+  background:linear-gradient(135deg,#edf7f5,#e4f2ef)!important;
+  border-color:#c9e2dc!important;
+  box-shadow:0 4px 14px #0754530d;
+}
+html body main .readable-services .readable-card .symbol{
+  background:#cde7df!important;
+  color:#006c67!important;
+}
+
+/* Let the card color continue through photo letterboxing and thumbnail strips. */
+html body main .service-card .work-photo-gallery,
+html body main .service-card .gallery-main,
+html body main .service-card .gallery-thumbs,
+html body main .service-card .gallery-thumbs button{
+  background:transparent!important;
+}
+html body main .service-card .gallery-main{
+  border-color:transparent!important;
+}
+html body main .service-card .gallery-thumbs button{
+  border-color:#b6d6cb!important;
+}
+html body main .service-card .gallery-thumbs button[aria-pressed="true"]{
+  border-color:#00858b!important;
+}
+
+/* Product cards remain lighter, with one continuous backdrop behind the photo. */
+html body main #products-catalog-section .product-card{
+  background:#edf6f2!important;
+  isolation:isolate;
+}
+html body main #products-catalog-section .product-card .aspect-video{
+  background:transparent!important;
+}
+html body main #products-catalog-section .product-card .product-image{
+  background:transparent!important;
+  mix-blend-mode:darken!important;
+}
+html body main .product-dialog{
+  background:#edf6f2!important;
+  isolation:isolate;
+}
+html body main #product-dialog>.grid>div:first-child{
+  background:transparent!important;
+}
+html body main .product-dialog .aspect-square{
+  background:transparent!important;
+}
+html body main .product-dialog img{
+  background:transparent!important;
+  mix-blend-mode:darken!important;
+}
+
+/* One spacing scale for page covers, including the legacy about/contact exceptions.
+   A minimum height keeps long introductions and translated text free to expand. */
+@layer demoCoverSpacing{
+  html body main .site-cover{
+    min-height:440px!important;
+    height:auto!important;
+    padding-block:56px!important;
+    box-sizing:border-box!important;
+  }
+  html body main .site-cover.hero-stage .hero-content{
+    padding-block:0!important;
+  }
+  html body main .site-cover.about-cover-wrap .about-opening{
+    padding-block:0 24px!important;
+  }
+  html body main .site-cover.about-cover-wrap .about-section{
+    padding-block:0!important;
+  }
+  @media(max-width:767px){
+    html body main .site-cover{
+      min-height:320px!important;
+      padding-block:36px!important;
+    }
+    html body main .site-cover.contact-cover{
+      padding:28px 20px!important;
+    }
+  }
+}
+
+/* About: all copy on the photograph, with wide lines and compact vertical spacing. */
+@layer demoCoverSpacing{
+  html body main .site-cover.about-cover-wide{
+    padding-block:28px!important;
+  }
+  html body main .site-cover.about-cover-wide>.about-opening{
+    width:100%;
+    padding-block:0 12px!important;
+    text-align:center;
+  }
+  @media(min-width:768px) and (max-width:1023px){
+    html body main .site-cover.about-cover-wide{padding-block:14px!important}
+  }
+}
+html body main .site-cover.about-cover-wide>.about-section{
+  width:100%;
+}
+html body main .site-cover.about-cover-wide .about-container{
+  max-width:1320px;
+  padding-inline:32px;
+}
+html body main .site-cover.about-cover-wide .company-copy,
+html body main .site-cover.about-cover-wide .company-intro{
+  max-width:none;
+}
+html body main .site-cover.about-cover-wide h1{
+  margin:0 0 8px!important;
+}
+html body main .site-cover.about-cover-wide .about-company{
+  margin:0!important;
+  line-height:1.7!important;
+}
+html body main .site-cover.about-cover-wide .company-copy>.eyebrow{
+  margin:0 0 4px;
+}
+html body main .site-cover.about-cover-wide .company-copy h2{
+  margin:0 0 8px;
+  font-size:26px;
+  line-height:1.5;
+  text-shadow:none;
+}
+html body main .site-cover.about-cover-wide .company-intro{
+  margin:0 0 8px;
+  font-size:16px!important;
+  line-height:1.75!important;
+}
+html body main .site-cover.about-cover-wide .company-service-range{
+  display:block;
+}
+html body main .site-cover.about-cover-wide .text-link{
+  display:inline-flex;
+  align-items:center;
+  min-height:44px;
+}
+@media(max-width:767px){
+  html body main .site-cover.about-cover-wide .about-container{padding-inline:20px}
+  html body main .site-cover.about-cover-wide .company-copy h2{font-size:22px}
+}
+
+/* Match the footer's deep teal, with light buttons and a readable wordmark. */
+html body>header,
+html body>header #mobile-menu{
+  background:#008080!important;
+  border-color:#ffffff33!important;
+}
+html body>header .text-slate-900{
+  color:#fff!important;
+}
+html body>header .animated-brand.compact{
+  background:transparent;
+  --logo-gear-color:#65cec4;
+}
+html body>header a.rounded-full,
+html body>header #mobile-menu-btn{
+  background:#edf7f5!important;
+  color:#155e63!important;
+  border-color:#c9e2dc!important;
+}
+
+/* Top page selectors: the same palette on desktop and in the mobile menu. */
+html body>header nav>a,
+html body>header #mobile-menu>a{
+  background:#edf7f5!important;
+  color:#155e63!important;
+  box-shadow:inset 0 0 0 1px #d1e7e2;
+  text-shadow:none!important;
+  transition:background-color .16s ease,color .16s ease,box-shadow .16s ease!important;
+}
+html body>header nav>a:hover,
+html body>header #mobile-menu>a:hover{
+  background:#d8eeea!important;
+  color:#005e60!important;
+}
+html body>header nav>a[aria-current="page"],
+html body>header #mobile-menu>a[aria-current="page"]{
+  background:#fff!important;
+  color:#006b68!important;
+  box-shadow:inset 0 -3px 0 #0f766e,0 0 0 1px #fff;
+}
+html body>header nav>a[aria-current="page"]:hover,
+html body>header #mobile-menu>a[aria-current="page"]:hover{
+  background:#e5f5f0!important;
+}
+html body>header nav>a:focus-visible,
+html body>header #mobile-menu>a:focus-visible,
+html body>header a.rounded-full:focus-visible,
+html body>header #mobile-menu-btn:focus-visible{
+  outline:3px solid #fff!important;
+  outline-offset:3px;
+}
+
+/* Give the shared footer contact details enough room on iPad-sized screens. */
+@media(min-width:768px) and (max-width:1023px){
+  html body .brand-footer>.max-w-7xl>.grid>div:nth-child(1){grid-column:1/-1}
+  html body .brand-footer>.max-w-7xl>.grid>div:nth-child(2){grid-column:span 4/span 4}
+  html body .brand-footer>.max-w-7xl>.grid>div:nth-child(3){grid-column:span 8/span 8}
+}
+@media(min-width:1024px) and (max-width:1180px){
+  html body .brand-footer>.max-w-7xl>.grid>div:nth-child(1){grid-column:span 4/span 4}
+  html body .brand-footer>.max-w-7xl>.grid>div:nth-child(2){grid-column:span 3/span 3}
+  html body .brand-footer>.max-w-7xl>.grid>div:nth-child(3){grid-column:span 5/span 5}
+}

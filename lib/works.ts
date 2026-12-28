@@ -38,6 +38,8 @@ export type Work = {
   videos: WorkVideo[];
   isPublished: boolean;
   sortOrder: number;
+  showOnHome: boolean;
+  homeOrder: number;
   createdAt: string;
   updatedAt: string;
 };
@@ -89,6 +91,14 @@ export function sanitizeVideos(v: unknown): WorkVideo[] {
     .filter((p) => p.src);
 }
 
+// ตรวจก่อนเผยแพร่ (ใช้ตอนสร้างแบบเผยแพร่ทันที หรือเปลี่ยนจากร่าง → เผยแพร่)
+// ผลงานที่เผยแพร่อยู่แล้วแก้ไขได้ตามปกติ ไม่ถูกบังคับย้อนหลัง
+export function publishProblem(d: WorkInput): string | null {
+  if (!d.titleEn.trim()) return "ก่อนเผยแพร่ กรุณากรอกชื่อผลงานภาษาอังกฤษ (หน้า /en จะได้ไม่แสดงชื่อภาษาไทย)";
+  if (!d.description.trim()) return "ก่อนเผยแพร่ กรุณากรอกรายละเอียดงาน (ไทย)";
+  return null;
+}
+
 export function parseWorkInput(body: Record<string, unknown>): Result<WorkInput> {
   const title = s(body.title, 300);
   const titleEn = s(body.titleEn, 300);
@@ -104,6 +114,8 @@ export function parseWorkInput(body: Record<string, unknown>): Result<WorkInput>
   if (Boolean(images[1]) !== Boolean(images[2]))
     return { ok: false, message: "รูปเทียบก่อน–หลัง ต้องมีทั้งรูปก่อนและรูปหลัง (หรือว่างทั้งคู่)" };
   if (!Number.isInteger(sortOrder) || Math.abs(sortOrder) > 100000) return { ok: false, message: "ลำดับต้องเป็นจำนวนเต็ม" };
+  const homeOrder = Number(body.homeOrder ?? 0);
+  if (!Number.isInteger(homeOrder) || Math.abs(homeOrder) > 100000) return { ok: false, message: "ลำดับหน้าแรกต้องเป็นจำนวนเต็ม" };
 
   const photos = sanitizePhotos(body.photos);
   const videos = sanitizeVideos(body.videos);
@@ -132,6 +144,8 @@ export function parseWorkInput(body: Record<string, unknown>): Result<WorkInput>
       videos,
       isPublished: body.isPublished !== false,
       sortOrder,
+      showOnHome: body.showOnHome === true,
+      homeOrder,
     },
   };
 }

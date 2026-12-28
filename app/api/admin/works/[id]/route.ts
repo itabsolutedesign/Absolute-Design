@@ -3,7 +3,7 @@ import { revalidateTag } from "next/cache";
 import { actorOf, adminApi } from "@/lib/admin-api";
 import { audit, fieldsOf } from "@/lib/audit";
 import { prisma } from "@/lib/prisma";
-import { parseWorkInput } from "@/lib/works";
+import { parseWorkInput, publishProblem } from "@/lib/works";
 import { WORKS_TAG, toWork } from "@/lib/repo/works";
 
 const bad = (message: string, status = 400) => NextResponse.json({ message }, { status });
@@ -21,6 +21,8 @@ export async function PATCH(req: Request, { params }: Ctx) {
   // ส่งมาเฉพาะบางฟิลด์ได้ (เช่น { isPublished: false }) ที่เหลือใช้ค่าเดิม
   const parsed = parseWorkInput({ ...toWork(work), ...body });
   if (!parsed.ok) return bad(parsed.message);
+  const problem = parsed.data.isPublished && !work.isPublished ? publishProblem(parsed.data) : null;
+  if (problem) return bad(problem);
   if (await prisma.work.findFirst({ where: { slug: parsed.data.slug, id: { not: id } } }))
     return bad("ลิงก์ (slug) นี้ถูกใช้แล้ว");
   const updated = await prisma.work.update({ where: { id }, data: parsed.data });

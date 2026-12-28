@@ -22,17 +22,21 @@ export default async function AboutPage({ params }: PageProps<"/[lang]/about">) 
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
   const t = await getSitePage("about", lang);
+  // 5 ขั้นขึ้นไป: 4 ขั้นแรกในตาราง ขั้นสุดท้ายเป็นกรอบหมายเลขแยก (ตามแบบ)
+  const steps = t.process.steps;
+  const support = steps.length >= 5 ? steps[steps.length - 1] : null;
+  const grid = support ? steps.slice(0, -1) : steps;
 
   return (
     <SiteMain>
-      <div className="site-cover about-cover-wrap" {...c}>
+      {/* ปก (Demo V148): ชื่อหน้า ชื่อบริษัท และกลุ่มเกี่ยวกับบริษัทอยู่บนรูปปกทั้งหมด — about-cover-wide */}
+      <div className="site-cover about-cover-wrap about-cover-wide" {...c}>
         {t.opening.image && (
           // eslint-disable-next-line @next/next/no-img-element -- ภาพพื้นหลังเต็มพื้นที่
           <img className="about-cover-image" src={t.opening.image} alt="" {...c} />
         )}
         <section className="about-opening" {...c}>
           <div className="about-container" {...c}>
-            <p className="eyebrow" {...c}>{t.opening.eyebrow}</p>
             <h1 {...c}>{t.opening.title}</h1>
             <p className="about-company" {...c}>{t.opening.company}</p>
           </div>
@@ -42,11 +46,28 @@ export default async function AboutPage({ params }: PageProps<"/[lang]/about">) 
             <div className="company-copy" {...c}>
               <p className="eyebrow" {...c}>{t.company.eyebrow}</p>
               <h2 {...c}>{t.company.title}</h2>
-              {lines(t.company.paragraphs).map((p, i) => (
-                <p key={i} className="company-intro" {...c}>
-                  {p}
-                </p>
-              ))}
+              {lines(t.company.paragraphs).map((p, i) => {
+                // ย่อหน้าแรก: ข้อความเน้น (ตัวหนา) + ส่วนหลัง | ขึ้นบรรทัดใหม่ (company-service-range)
+                const [main, range] = i === 0 ? p.split("|").map((x) => x.trim()) : [p];
+                return (
+                  <p key={i} className="company-intro" {...c}>
+                    {i === 0 && t.company.lead && (
+                      <>
+                        <strong {...c}>{t.company.lead}</strong>{" "}
+                      </>
+                    )}
+                    {main}
+                    {range && (
+                      <>
+                        {" "}
+                        <span className="company-service-range" {...c}>
+                          {range}
+                        </span>
+                      </>
+                    )}
+                  </p>
+                );
+              })}
               <Link className="text-link" href={href(lang, "portfolio")} {...c}>
                 {t.company.link}
               </Link>
@@ -63,7 +84,7 @@ export default async function AboutPage({ params }: PageProps<"/[lang]/about">) 
             <p {...c}>{t.process.text}</p>
           </header>
           <ol className="process-grid" {...c}>
-            {t.process.steps.map((step, i) => (
+            {grid.map((step, i) => (
               <li key={i} {...c}>
                 <div className="step-heading" {...c}>
                   <span className="step-number" {...c}>{String(i + 1).padStart(2, "0")}</span>
@@ -73,6 +94,18 @@ export default async function AboutPage({ params }: PageProps<"/[lang]/about">) 
               </li>
             ))}
           </ol>
+          {/* ขั้นตอนสุดท้าย (05 ให้คำปรึกษาและช่วยเหลือออนไลน์) เป็นกรอบหมายเลขแยกใต้ตาราง (Demo V148) */}
+          {support && (
+            <aside className="ads-online-support" aria-labelledby="online-support-heading">
+              <span className="ads-support-icon" aria-hidden="true" style={{ fontWeight: 700, fontSize: 17 }}>
+                {String(steps.length).padStart(2, "0")}
+              </span>
+              <div>
+                <h3 id="online-support-heading">{support.title}</h3>
+                <p>{support.text}</p>
+              </div>
+            </aside>
+          )}
         </div>
       </section>
 

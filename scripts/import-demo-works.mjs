@@ -5,6 +5,7 @@
 //
 // · ไม่แตะงานเดิม 2 งาน (PLC Siemens S5 → S7-300 และ SIMODRIVE L-T 16 kW) — คง ID / slug / URL / รายละเอียดเดิม
 // · ไม่ลบ ไม่ทับข้อมูล: สร้างเฉพาะ slug ที่ยังไม่มี รันซ้ำได้ (ข้ามรายการที่มีแล้ว)
+// · แสดงในหน้าแรกตามลำดับเดียวกับ Demo (homeOrder จาก home_render_order) — ขึ้นหน้าแรกจริงเมื่อเผยแพร่แล้ว
 // · ทุกรายการเป็นร่าง (isPublished = false) — รายละเอียดเป็นคำสรุปจาก Demo ให้เจ้าของตรวจ/เติมที่หลังบ้าน
 //   > จัดการหน้าเว็บ > รายการผลงาน แล้วจึงเปิดเผยแพร่ (ห้ามเผยแพร่อัตโนมัติตามชุดส่งต่อ)
 // · ไฟล์รูป/คลิปอยู่ที่ public/site/works/ (คัดลอกจาก Demo — ค่า SHA-256 ตรงกับ MEDIA-AND-PROJECT-MAP.json)
@@ -30,7 +31,9 @@ const WORKS = [
         "caption": "",
         "captionEn": ""
       }
-    ]
+    ],
+    "showOnHome": true,
+    "homeOrder": 1
   },
   {
     "slug": "control-cabinet",
@@ -40,7 +43,9 @@ const WORKS = [
     "description": "ภาพงานตรวจสอบระบบไดรฟ์และอุปกรณ์ภายในตู้ควบคุม",
     "descriptionEn": "",
     "coverUrl": "/site/works/cabinet.webp",
-    "sortOrder": 2
+    "sortOrder": 2,
+    "showOnHome": true,
+    "homeOrder": 2
   },
   {
     "slug": "simodrive",
@@ -50,7 +55,9 @@ const WORKS = [
     "description": "ภาพงานตรวจสอบอุปกรณ์และระบบควบคุมภายในเครื่องจักร",
     "descriptionEn": "",
     "coverUrl": "/site/works/simodrive.webp",
-    "sortOrder": 3
+    "sortOrder": 3,
+    "showOnHome": true,
+    "homeOrder": 3
   },
   {
     "slug": "machine-inspection",
@@ -69,7 +76,9 @@ const WORKS = [
         "caption": "",
         "captionEn": ""
       }
-    ]
+    ],
+    "showOnHome": true,
+    "homeOrder": 4
   },
   {
     "slug": "milling-test",
@@ -88,7 +97,9 @@ const WORKS = [
         "caption": "",
         "captionEn": ""
       }
-    ]
+    ],
+    "showOnHome": true,
+    "homeOrder": 5
   },
   {
     "slug": "electrical-service",
@@ -98,7 +109,9 @@ const WORKS = [
     "description": "ภาพงานตรวจสอบระบบไฟฟ้า ไดรฟ์ และวงจรควบคุมเครื่องจักร",
     "descriptionEn": "",
     "coverUrl": "/site/works/service.webp",
-    "sortOrder": 6
+    "sortOrder": 6,
+    "showOnHome": true,
+    "homeOrder": 6
   },
   {
     "slug": "double-motor-module",
@@ -117,7 +130,9 @@ const WORKS = [
         "caption": "",
         "captionEn": ""
       }
-    ]
+    ],
+    "showOnHome": true,
+    "homeOrder": 7
   },
   {
     "slug": "electronics-workbench",
@@ -127,7 +142,9 @@ const WORKS = [
     "description": "ตรวจสอบอุปกรณ์อิเล็กทรอนิกส์",
     "descriptionEn": "",
     "coverUrl": "/site/works/electronics-workbench.webp",
-    "sortOrder": 8
+    "sortOrder": 8,
+    "showOnHome": true,
+    "homeOrder": 8
   },
   {
     "slug": "cnc-training",
@@ -137,7 +154,9 @@ const WORKS = [
     "description": "การอบรมการใช้งานระบบ CNC Machine Tools",
     "descriptionEn": "",
     "coverUrl": "/site/works/cnc-training.webp",
-    "sortOrder": 9
+    "sortOrder": 9,
+    "showOnHome": true,
+    "homeOrder": 9
   },
   {
     "slug": "single-motor-module",
@@ -156,7 +175,9 @@ const WORKS = [
         "caption": "",
         "captionEn": ""
       }
-    ]
+    ],
+    "showOnHome": true,
+    "homeOrder": 10
   },
   {
     "slug": "siemens-drive-testing",
@@ -175,7 +196,9 @@ const WORKS = [
         "caption": "",
         "captionEn": ""
       }
-    ]
+    ],
+    "showOnHome": true,
+    "homeOrder": 11
   },
   {
     "slug": "control-before-after",
@@ -185,7 +208,9 @@ const WORKS = [
     "description": "ปรับปรุงระบบควบคุม Before–After",
     "descriptionEn": "",
     "coverUrl": "/site/works/control-before-after.webp",
-    "sortOrder": 12
+    "sortOrder": 12,
+    "showOnHome": true,
+    "homeOrder": 12
   },
   {
     "slug": "spindle-alignment",
@@ -195,7 +220,9 @@ const WORKS = [
     "description": "ตรวจสอบความแม่นยำของ Spindle",
     "descriptionEn": "",
     "coverUrl": "/site/works/spindle-alignment.webp",
-    "sortOrder": 13
+    "sortOrder": 13,
+    "showOnHome": true,
+    "homeOrder": 13
   },
   {
     "slug": "mechanical-service",
@@ -205,7 +232,9 @@ const WORKS = [
     "description": "ซ่อมบำรุงระบบเครื่องกล",
     "descriptionEn": "",
     "coverUrl": "/site/works/mechanical-service.webp",
-    "sortOrder": 14
+    "sortOrder": 14,
+    "showOnHome": true,
+    "homeOrder": 14
   },
   {
     "slug": "ball-screw-service",
@@ -215,7 +244,9 @@ const WORKS = [
     "description": "งานระบบ Ball Screw เครื่องจักร CNC Machine Tools",
     "descriptionEn": "",
     "coverUrl": "/site/works/ball-screw-service.webp",
-    "sortOrder": 15
+    "sortOrder": 15,
+    "showOnHome": true,
+    "homeOrder": 15
   },
   {
     "slug": "operator-panel-repair",
@@ -225,7 +256,9 @@ const WORKS = [
     "description": "ตรวจสอบและซ่อม Operator Panel",
     "descriptionEn": "",
     "coverUrl": "/site/works/operator-panel-repair.webp",
-    "sortOrder": 16
+    "sortOrder": 16,
+    "showOnHome": true,
+    "homeOrder": 16
   }
 ];
 

@@ -62,7 +62,18 @@ function interleave(cards: Card[]) {
   return out;
 }
 
-export default function PortfolioGallery({ works, t, base }: { works: PublicWork[]; t: GalleryTexts; base: string }) {
+// filters = false: แกลเลอรีหน้าแรก (ไม่มีปุ่มหมวด) — รูปแบบและการเล่นคลิปเหมือนหน้าผลงาน
+export default function PortfolioGallery({
+  works,
+  t,
+  base,
+  filters = true,
+}: {
+  works: PublicWork[];
+  t: GalleryTexts;
+  base: string;
+  filters?: boolean;
+}) {
   const all = useMemo(
     () =>
       interleave(
@@ -90,7 +101,7 @@ export default function PortfolioGallery({ works, t, base }: { works: PublicWork
 
   // ค่าเริ่มต้นที่อ่านได้เฉพาะฝั่งเบราว์เซอร์: หมวดจาก URL, ขนาดจอ, การตั้งค่าลดการเคลื่อนไหว
   useEffect(() => {
-    const cat = new URLSearchParams(window.location.search).get("category");
+    const cat = filters ? new URLSearchParams(window.location.search).get("category") : null;
     const mq = window.matchMedia(MOBILE);
     /* eslint-disable react-hooks/set-state-in-effect -- ค่าเริ่มต้นจากเบราว์เซอร์ */
     if (isFilter(cat)) setFilter(cat);
@@ -103,7 +114,7 @@ export default function PortfolioGallery({ works, t, base }: { works: PublicWork
     };
     mq.addEventListener("change", onChange);
     return () => mq.removeEventListener("change", onChange);
-  }, []);
+  }, [filters]);
 
   const ordered = useMemo(() => (filter === "all" ? all : all.filter((c) => c.category === filter)), [all, filter]);
   const pages = Math.max(1, Math.ceil(ordered.length / PAGE));
@@ -297,13 +308,15 @@ export default function PortfolioGallery({ works, t, base }: { works: PublicWork
           </div>
         )}
       </div>
-      <div className="ads-portfolio-filters" role="group" aria-label={t.chooseCategory}>
-        {FILTERS.map((f) => (
-          <button key={f} type="button" data-work-filter={f} aria-pressed={f === filter} className="work-filter" onClick={() => choose(f)}>
-            {t[FILTER_TEXT[f]]}
-          </button>
-        ))}
-      </div>
+      {filters && (
+        <div className="ads-portfolio-filters" role="group" aria-label={t.chooseCategory}>
+          {FILTERS.map((f) => (
+            <button key={f} type="button" data-work-filter={f} aria-pressed={f === filter} className="work-filter" onClick={() => choose(f)}>
+              {t[FILTER_TEXT[f]]}
+            </button>
+          ))}
+        </div>
+      )}
     </section>
   );
 }

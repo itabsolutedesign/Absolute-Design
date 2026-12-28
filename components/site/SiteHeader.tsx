@@ -64,7 +64,7 @@ export default function SiteHeader({
                 <div className="animated-brand compact" data-astro-cid-ng3z656y="">
                   <div className="brand-art" data-astro-cid-ng3z656y="">
                     {/* eslint-disable-next-line @next/next/no-img-element -- SVG มีแอนิเมชันเฟืองหมุนภายในไฟล์ */}
-                    <img src="/site/logo-animated.svg" alt={`${companyName} ${ui.logo}`} width={1088} height={976} />
+                    <img src="/site/logo-animated-header.svg" alt={`${companyName} ${ui.logo}`} width={1088} height={976} />
                   </div>
                 </div>
               </div>

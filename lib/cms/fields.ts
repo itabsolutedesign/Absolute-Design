@@ -10,7 +10,8 @@ import type { Locale } from "@/lib/i18n";
 export type Loc = { th: string; en: string };
 
 type Base = { label: string; help?: string };
-export type TextField = Base & { type: "text"; default: Loc; max: number };
+// noFallback: ภาษาอังกฤษว่าง = ว่างจริง (ไม่ใช้ข้อความภาษาไทยแทน) — เช่น ส่วนหัวข้อที่ภาษาอังกฤษเรียงคำต่างจากไทย
+export type TextField = Base & { type: "text"; default: Loc; max: number; noFallback?: boolean };
 export type TextareaField = Base & { type: "textarea"; default: Loc; max: number; rows?: number };
 export type ImageField = Base & { type: "image"; default: string };
 export type SelectField<V extends string = string> = Base & {
@@ -33,11 +34,12 @@ export type Fields = { [key: string]: Field };
 
 // ───────── ตัวช่วยสร้าง schema ─────────
 
-export const text = (label: string, th: string, en: string, opts: { max?: number; help?: string } = {}): TextField => ({
+export const text = (label: string, th: string, en: string, opts: { max?: number; help?: string; noFallback?: boolean } = {}): TextField => ({
   type: "text",
   label,
   default: { th, en },
   max: opts.max ?? 200,
+  ...(opts.noFallback ? { noFallback: true } : {}),
   help: opts.help,
 });
 
@@ -176,6 +178,7 @@ function resolveField(f: Field, v: unknown, locale: Locale): unknown {
     case "text":
     case "textarea": {
       const o = v as Loc;
+      if (locale === "en" && f.type === "text" && f.noFallback) return o.en;
       return locale === "en" && o.en.trim() ? o.en : o.th;
     }
     case "image":

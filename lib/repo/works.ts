@@ -20,6 +20,8 @@ export const toWork = (w: DbWork): Work => ({
   videos: sanitizeVideos(w.videos),
   isPublished: w.isPublished,
   sortOrder: w.sortOrder,
+  showOnHome: w.showOnHome,
+  homeOrder: w.homeOrder,
   createdAt: w.createdAt.toISOString(),
   updatedAt: w.updatedAt.toISOString(),
 });
