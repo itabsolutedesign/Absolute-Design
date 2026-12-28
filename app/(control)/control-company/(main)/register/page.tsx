@@ -85,7 +85,7 @@ async function RegisterPageContent({ searchParams }: { searchParams: Promise<{ q
                       { label: "พิมพ์ / PDF", href: `/control-company/print/quotations/${q.id}`, newTab: true },
                       ...(can.create ? [{ label: "ทำ Revise ใหม่", run: reviseQuotation.bind(null, q.id), confirm: `สร้าง Revise ใหม่จาก ${q.number}?` }] : []),
                       ...(q.hasJob || !(can.create && can.edit) ? [] : [{ label: "สร้างงาน / PO", run: createJobFromQuotation.bind(null, q.id), confirm: `สร้างงานจาก ${q.number}?` }]),
-                      ...(can.delete ? [{ label: "ลบ", run: deleteQuotation.bind(null, q.id), confirm: `ลบใบเสนอราคา ${q.number}? ลบแล้วกู้คืนไม่ได้`, danger: true }] : []),
+                      ...(can.delete ? [{ label: "ลบ", run: deleteQuotation.bind(null, q.id), confirm: `ลบใบเสนอราคา ${q.number}? ลบแล้วกู้คืนไม่ได้${q.jobCount + q.srCount ? ` · ใบนี้ผูกกับ${[q.jobCount && `งาน / PO ${q.jobCount} รายการ`, q.srCount && `Service Report ${q.srCount} รายการ`].filter(Boolean).join(" และ ")} ซึ่งจะยังอยู่ แต่ไม่อ้างถึงใบเสนอราคานี้แล้ว` : ""}`, danger: true }] : []),
                     ]} />
                   </td>
                 </tr>

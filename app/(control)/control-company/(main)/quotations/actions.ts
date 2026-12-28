@@ -172,11 +172,20 @@ export async function deleteQuotation(id: string): Promise<R> {
   const me = await controlUser("delete");
   if (!me) return denied("delete");
   if (!isId(id)) return { ok: false, error: "ไม่พบใบเสนอราคา" };
-  const [jobs, srs] = await Promise.all([prisma.job.count({ where: { quotationId: id } }), prisma.serviceReport.count({ where: { quotationId: id } })]);
-  if (jobs + srs) return { ok: false, error: `ลบไม่ได้ ใบเสนอราคานี้ผูกกับงาน ${jobs} และ Service Report ${srs} รายการ` };
   try {
-    const q = await prisma.quotation.delete({ where: { id }, select: { number: true } });
-    await audit("control.quotation.delete", { actor: { id: me.id, email: me.email }, target: id, detail: { number: q.number } });
+    // งาน / PO และ Service Report ที่อ้างถึงใบนี้ยังอยู่ครบ — แค่ตัดการอ้างอิง (quotationId = null) แล้วลบใบเสนอราคา
+    // ทำใน transaction เดียว: สำเร็จทั้งหมด หรือไม่เปลี่ยนอะไรเลย (รายการในใบเสนอราคาลบตามด้วย onDelete: Cascade)
+    const { q, jobs, srs } = await prisma.$transaction(async (tx) => {
+      const jobs = await tx.job.updateMany({ where: { quotationId: id }, data: { quotationId: null } });
+      const srs = await tx.serviceReport.updateMany({ where: { quotationId: id }, data: { quotationId: null } });
+      const q = await tx.quotation.delete({ where: { id }, select: { number: true } });
+      return { q, jobs: jobs.count, srs: srs.count };
+    });
+    await audit("control.quotation.delete", { actor: { id: me.id, email: me.email }, target: id, detail: { number: q.number, unlinkedJobs: jobs, unlinkedServiceReports: srs } });
+    if (jobs + srs) {
+      revalidatePath("/control-company/jobs");
+      revalidatePath("/control-company/services");
+    }
   } catch (e) {
     if ((e as { code?: string }).code === "P2025") return { ok: false, error: "ไม่พบใบเสนอราคานี้แล้ว อาจถูกลบไปก่อนหน้า" };
     console.error(e);

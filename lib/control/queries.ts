@@ -70,7 +70,7 @@ export async function customerOptions() {
 
 // ---------------------------------------------------------------- quotations
 export async function listQuotations({ q: qIn, page, year, month, status, sort }: { q?: string; page?: string; year?: string; month?: string; status?: string; sort?: string }): Promise<Paged<{
-  id: string; number: string; firstLine: string; date: string; customer: string; beforeVat: number; total: number; wht: number; net: number; hasJob: boolean;
+  id: string; number: string; firstLine: string; date: string; customer: string; beforeVat: number; total: number; wht: number; net: number; hasJob: boolean; jobCount: number; srCount: number;
 }>> {
   const q = text(qIn);
   const where: Prisma.CcQuotationWhereInput = {
@@ -88,14 +88,14 @@ export async function listQuotations({ q: qIn, page, year, month, status, sort }
     prisma.quotation.count({ where }),
     prisma.quotation.findMany({
       where, orderBy, skip: (p - 1) * PAGE_SIZE, take: PAGE_SIZE,
-      include: { customer: { select: { name: true } }, items: { orderBy: { lineNo: "asc" }, take: 1, select: { detail: true } }, _count: { select: { jobs: true } } },
+      include: { customer: { select: { name: true } }, items: { orderBy: { lineNo: "asc" }, take: 1, select: { detail: true } }, _count: { select: { jobs: true, serviceReports: true } } },
     }),
   ]);
   return {
     total, page: p, pages: pagesOf(total),
     rows: rows.map((r) => ({
       id: r.id, number: r.number, firstLine: r.items[0]?.detail ?? "", date: thDate(r.date), customer: r.customer?.name.replace(/ \(สำนักงานใหญ่\)/, "") ?? "—",
-      beforeVat: num(r.beforeVat), total: num(r.total), wht: num(r.wht), net: num(r.net), hasJob: r._count.jobs > 0,
+      beforeVat: num(r.beforeVat), total: num(r.total), wht: num(r.wht), net: num(r.net), hasJob: r._count.jobs > 0, jobCount: r._count.jobs, srCount: r._count.serviceReports,
     })),
   };
 }
