@@ -59,19 +59,25 @@ export const layoutPage = {
 // ───────── หน้าแรก ─────────
 export const homePage = {
   seo: group("SEO (ชื่อแท็บและคำอธิบายใน Google)", {
-    title: text("ชื่อหน้า", "ผู้เชี่ยวชาญด้านเครื่องจักร CNC | Absolute Design and Service", "CNC Machine Specialists | Absolute Design and Service"),
+    title: text("ชื่อหน้า", "ผู้เชี่ยวชาญด้านเครื่องจักร CNC Machine Tools | Absolute Design and Service", "CNC Machine Tool Specialists | Absolute Design and Service"),
     description: textarea(
       "คำอธิบาย",
-      "ผู้เชี่ยวชาญด้านเครื่องจักรกลและเทคโนโลยีเมคคาทรอนิกส์ ให้บริการ Overhaul, อัปเกรดระบบ CNC, งานซ่อมอิเล็กทรอนิกส์และจัดหาอะไหล่เครื่องจักร",
-      "CNC machinery and mechatronics technology experts. Providing CNC overhaul, upgrades, retrofitting, electronic repairs and spare parts.",
+      "ผู้เชี่ยวชาญด้านเครื่องจักรกลและเทคโนโลยีเมคคาทรอนิกส์ ให้บริการ Overhaul, อัปเกรดระบบ CNC Machine Tools, งานซ่อมอิเล็กทรอนิกส์และจัดหาอะไหล่เครื่องจักร",
+      "CNC Machine Tools machinery and mechatronics technology experts. Providing CNC Machine Tools overhaul, upgrades, retrofitting, electronic repairs and spare parts.",
       { max: 300, rows: 3 }
     ),
   }),
   hero: group("ส่วนเปิด", {
     image: image("ภาพพื้นหลัง", "/site/home-hero.jpg"),
-    before: text("หัวข้อ ก่อนคำเน้น", "ผู้เชี่ยวชาญด้านเครื่องจักร ", "", { help: "เว้นวรรคท้ายข้อความถ้าต้องการช่องว่างก่อนคำเน้น" }),
-    accent: text("คำเน้น (สีเขียว)", "CNC", "CNC", { max: 60 }),
-    after: text("หัวข้อ หลังคำเน้น", "", " Machine Specialists", { help: "เว้นวรรคต้นข้อความถ้าต้องการช่องว่างหลังคำเน้น" }),
+    before: text("หัวข้อ ก่อนคำเน้น", "ผู้เชี่ยวชาญด้านเครื่องจักร ", "", {
+      help: "เว้นวรรคท้ายข้อความถ้าต้องการช่องว่างก่อนคำเน้น · ภาษาอังกฤษว่าง = ไม่มีข้อความก่อนคำเน้น (ไม่ใช้ภาษาไทยแทน)",
+      noFallback: true,
+    }),
+    accent: text("คำเน้น (สีเขียว)", "CNC Machine Tools", "CNC", { max: 60 }),
+    after: text("หัวข้อ หลังคำเน้น", "", " Machine Tool Specialists", {
+      help: "เว้นวรรคต้นข้อความถ้าต้องการช่องว่างหลังคำเน้น · ภาษาอังกฤษว่าง = ไม่มีข้อความหลังคำเน้น",
+      noFallback: true,
+    }),
     support: textarea(
       "คำอธิบาย (1 บรรทัด = 1 แถว)",
       "บริการแก้ไขปัญหา ซ่อมบำรุง Overhaul และ Retrofit พร้อมจัดหาอะไหล่\nครอบคลุมระบบควบคุม ไฟฟ้า และเครื่องกล",
@@ -143,28 +149,33 @@ export const homePage = {
 // ───────── เกี่ยวกับเรา ─────────
 export const aboutPage = {
   seo: group("SEO", {
-    title: text("ชื่อหน้า", "เกี่ยวกับเรา | Absolute Design and Service", "About Us | Absolute Design and Service"),
+    title: text("ชื่อหน้า", "เกี่ยวกับบริษัท | งานซ่อม Retrofit และบำรุงรักษา CNC Machine Tools", "About Us | CNC Machine Tools Repair, Retrofit & Maintenance"),
     description: textarea(
       "คำอธิบาย",
-      "บริษัท แอ็บโซลูท ดีไซน์ แอนด์ เซอร์วิส จำกัด ให้บริการด้านเครื่องจักร CNC และระบบเมคคาทรอนิกส์ ครบวงจร",
+      "ความสามารถด้านวิศวกรรม งานฟื้นฟูระบบเครื่องกล งานซ่อมอิเล็กทรอนิกส์ และระบบควบคุมไฟฟ้าสำหรับเครื่องจักร CNC Machine Tools",
       "Absolute Design and Service Co., Ltd. provides complete CNC machine and mechatronics services.",
       { max: 300, rows: 3 }
     ),
   }),
   opening: group("ส่วนเปิด", {
     image: image("ภาพพื้นหลัง", "/site/img/about-16aac3bb71.jpg"),
-    eyebrow: text("ข้อความเล็กด้านบน", "ABSOLUTE DESIGN AND SERVICE", "ABSOLUTE DESIGN AND SERVICE", { max: 80 }),
     title: text("หัวข้อ", "เกี่ยวกับเรา", "About Us", { max: 80 }),
     company: text("ชื่อบริษัท", "บริษัท แอ็บโซลูท ดีไซน์ แอนด์ เซอร์วิส จำกัด", "Absolute Design and Service Co., Ltd."),
   }),
   company: group("เกี่ยวกับบริษัท", {
     eyebrow: text("ข้อความเล็กด้านบน", "เกี่ยวกับบริษัท", "Our Company", { max: 80 }),
-    title: text("หัวข้อ", "ความเชี่ยวชาญที่ครอบคลุมทุกระบบของเครื่องจักร", "Expertise Across Machine Systems"),
+    title: text("หัวข้อ", "ความเชี่ยวชาญด้านเครื่องจักร CNC Machine Tools", "Expertise in CNC Machine Tools"),
+    lead: text(
+      "ข้อความเน้นต้นย่อหน้าแรก (ตัวหนา)",
+      "ด้วยประสบการณ์ด้านเครื่องจักร CNC Machine Tools มากกว่า 15 ปี",
+      "With over 15 years of experience in CNC Machine Tools,",
+      { max: 200 }
+    ),
     paragraphs: textarea(
-      "เนื้อหา (เว้น 1 บรรทัด = ย่อหน้าใหม่)",
-      "เราให้บริการด้านเครื่องจักร CNC และระบบเมคคาทรอนิกส์ ครอบคลุมงานเครื่องกล ไฟฟ้า อิเล็กทรอนิกส์ และระบบควบคุม ตั้งแต่การซ่อมบำรุงและฟื้นฟูเครื่องจักร ไปจนถึง Retrofit และการจัดหาอะไหล่\nเราประเมินสภาพเครื่องและความต้องการใช้งาน เพื่อวางแนวทางซ่อมและปรับปรุงระบบ พร้อมตรวจสอบและทดสอบตามขอบเขตงานก่อนส่งมอบ",
-      "We provide CNC machine and mechatronics services across mechanical, electrical, electronic and control systems, from maintenance and restoration to retrofits and parts sourcing.\nWe assess machine condition and operating requirements to plan repairs and system upgrades, with inspection and testing within the agreed scope before handover.",
-      { max: 3000, rows: 6, help: "แต่ละบรรทัดจะเป็น 1 ย่อหน้า" }
+      "เนื้อหา (1 บรรทัด = 1 ย่อหน้า · ใส่ | เพื่อขึ้นบรรทัดใหม่ภายในย่อหน้าแรก)",
+      "เราให้บริการระบบเมคคาทรอนิกส์ ครอบคลุมงานเครื่องกล ไฟฟ้า อิเล็กทรอนิกส์ และระบบควบคุม | ตั้งแต่การซ่อมบำรุงและฟื้นฟูเครื่องจักร ไปจนถึง Retrofit และการจัดหาอะไหล่\nเราประเมินสภาพเครื่องและความต้องการใช้งาน เพื่อวางแนวทางซ่อมและปรับปรุงระบบ พร้อมตรวจสอบและทดสอบตามขอบเขตงานก่อนส่งมอบ",
+      "we provide mechatronics services across mechanical, electrical, electronic and control systems, | from maintenance and restoration to retrofits and parts sourcing.\nWe assess machine condition and operating requirements to plan repairs and system upgrades, with inspection and testing within the agreed scope before handover.",
+      { max: 3000, rows: 6, help: "แต่ละบรรทัดจะเป็น 1 ย่อหน้า · | ในย่อหน้าแรก = ขึ้นบรรทัดใหม่ (ตามแบบ Demo)" }
     ),
     link: text("ลิงก์ไปหน้าผลงาน", "ดูตัวอย่างงานของเรา →", "Explore Our Work →", { max: 80 }),
   }),
@@ -223,7 +234,7 @@ export const aboutPage = {
   }),
   oneStop: group("บริการครบวงจร", {
     eyebrow: text("ข้อความเล็กด้านบน", "ONE STOP SERVICE", "ONE STOP SERVICE", { max: 80 }),
-    title: text("หัวข้อ", "ดูแลเครื่องจักร CNC ครบวงจร", "Complete CNC Machine Tool Solutions"),
+    title: text("หัวข้อ", "ดูแลเครื่องจักร CNC Machine Tools ครบวงจร", "Complete CNC Machine Tool Solutions"),
     text: textarea(
       "คำอธิบาย",
       "ตั้งแต่งานออกแบบ ซ่อมแซมและฟื้นฟูเครื่องจักร ไปจนถึงปรับปรุงระบบควบคุมและจัดหาอะไหล่ ให้เหมาะกับความต้องการในการผลิต",
@@ -263,10 +274,10 @@ const ph = (src: string, th: string, en: string) => ({ src, caption: { th, en } 
 
 export const servicesPage = {
   seo: group("SEO", {
-    title: text("ชื่อหน้า", "บริการของเรา | Absolute Design and Service", "Our Services | Absolute Design and Service"),
+    title: text("ชื่อหน้า", "ซ่อมบำรุง แก้ไขปัญหา และอัปเกรดเครื่องจักร CNC Machine Tools", "CNC Machine Tools Maintenance, Troubleshooting and Upgrades"),
     description: textarea(
       "คำอธิบาย",
-      "ซ่อมบำรุง แก้ไขปัญหา และอัปเกรดเครื่องจักร CNC ครอบคลุมงาน Overhaul และ Retrofit ระบบเครื่องกล ระบบไฟฟ้า และระบบควบคุม",
+      "ครอบคลุมงาน Overhaul และ Retrofit ระบบเครื่องกล ระบบไฟฟ้า และระบบควบคุม พร้อมซ่อมอิเล็กทรอนิกส์และจัดหาอะไหล่",
       "CNC machine maintenance, troubleshooting and upgrades, covering overhaul and retrofit of mechanical, electrical and control systems.",
       { max: 300, rows: 3 }
     ),
@@ -276,8 +287,8 @@ export const servicesPage = {
     title: text("หัวข้อ", "บริการของเรา", "Our Services", { max: 80 }),
     headline: text(
       "หัวข้อรอง (ครอบคำด้วย *...* เพื่อเน้นสีเขียว)",
-      "ซ่อมบำรุง แก้ไขปัญหา และอัปเกรดเครื่องจักร *CNC*",
-      "CNC Machine Maintenance, Troubleshooting and Upgrades"
+      "ซ่อมบำรุง แก้ไขปัญหา และอัปเกรดเครื่องจักร *CNC Machine Tools*",
+      "CNC Machine Tools Maintenance, Troubleshooting and Upgrades"
     ),
     intro: textarea(
       "คำอธิบาย (1 บรรทัด = 1 ช่วง)",
@@ -352,8 +363,8 @@ export const servicesPage = {
             ph("/site/img/services-b15e0ded20.png", "Simulator สำหรับทดสอบอุปกรณ์", "Component testing simulator"),
           ],
           text: {
-            th: "ตรวจหาสาเหตุ แก้ไขและซ่อมแซมอุปกรณ์สำหรับเครื่องจักร CNC พร้อมทดสอบด้วย Simulator เฉพาะทางตามประเภทอุปกรณ์",
-            en: "Diagnose faults and repair CNC machine components, with dedicated simulator testing appropriate to the equipment.",
+            th: "ตรวจหาสาเหตุ แก้ไขและซ่อมแซมอุปกรณ์สำหรับเครื่องจักร CNC Machine Tools พร้อมทดสอบด้วย Simulator เฉพาะทางตามประเภทอุปกรณ์",
+            en: "Diagnose faults and repair CNC Machine Tools components, with dedicated simulator testing appropriate to the equipment.",
           },
           bullets: {
             th: "HMI, Operator Panel และ Controller\nDrive, Power Module และอุปกรณ์อิเล็กทรอนิกส์ของเครื่องจักร\nServo Motor และ Induction Motor",
@@ -365,7 +376,8 @@ export const servicesPage = {
           slug: { th: "spare-parts", en: "" },
           detail: { th: "", en: "" },
           title: { th: "จัดหาอะไหล่และอุปกรณ์เครื่องจักร", en: "Spare Parts and Machine Components" },
-          photos: [ph("/site/img/services-bc6ceb3e17.jpg", "อุปกรณ์พร้อมส่งมอบ", "Equipment prepared for delivery")],
+          // รูปที่แก้แล้วใน Demo V148 (เอาขวดสเปรย์กับกระดาษสีฟ้าออก เก็บสติกเกอร์ VOID เดิม)
+          photos: [ph("/site/img/services-spares-cleaned-v2.webp", "อุปกรณ์พร้อมส่งมอบ", "Equipment prepared for delivery")],
           text: {
             th: "จัดหาอะไหล่และอุปกรณ์ให้ตรงกับระบบที่ใช้งาน หรือใช้ทดแทนอุปกรณ์เดิม สำหรับงานซ่อมบำรุงและปรับปรุงเครื่องจักร",
             en: "Source spare parts and equipment matched to the system in use, or suitable replacements, for machine maintenance and upgrades.",
@@ -444,8 +456,8 @@ export const portfolioPage = {
     title: text("ชื่อหน้า", "ผลงานของเรา | Absolute Design and Service", "Our Work | Absolute Design and Service"),
     description: textarea(
       "คำอธิบาย",
-      "ตัวอย่างงานซ่อมและปรับปรุงเครื่องจักร ระบบควบคุม และอุปกรณ์ CNC",
-      "Examples of machine repairs and upgrades, control systems and CNC component repairs",
+      "ตัวอย่างงานซ่อมและปรับปรุงเครื่องจักร ระบบควบคุม และอุปกรณ์ CNC Machine Tools",
+      "Examples of machine repairs and upgrades, control systems and CNC Machine Tools component repairs",
       { max: 300, rows: 3 }
     ),
   }),
@@ -453,8 +465,8 @@ export const portfolioPage = {
     title: text("หัวข้อ", "ผลงานของเรา", "Our Work", { max: 80 }),
     text: text(
       "คำอธิบาย",
-      "ตัวอย่างงานซ่อมและปรับปรุงเครื่องจักร ระบบควบคุม และอุปกรณ์ CNC",
-      "Examples of machine repairs and upgrades, control systems and CNC component repairs",
+      "ตัวอย่างงานซ่อมและปรับปรุงเครื่องจักร ระบบควบคุม และอุปกรณ์ CNC Machine Tools",
+      "Examples of machine repairs and upgrades, control systems and CNC Machine Tools component repairs",
       { max: 300 }
     ),
     collage: list(
@@ -534,17 +546,17 @@ export const portfolioPage = {
 // ───────── ติดต่อเรา ─────────
 export const contactPage = {
   seo: group("SEO", {
-    title: text("ชื่อหน้า", "ติดต่อเรา | Absolute Design and Service", "Contact Us | Absolute Design and Service"),
+    title: text("ชื่อหน้า", "ติดต่อเรา | Absolute Design and Service (สอบถามและขอใบเสนอราคา)", "Contact Us | Absolute Design and Service Co., Ltd."),
     description: textarea(
       "คำอธิบาย",
-      "ปรึกษางานเครื่องจักร CNC สอบถามอะไหล่ และขอใบเสนอราคา",
-      "CNC machine service enquiries, spare parts and quotations.",
+      "ติดต่อทีมงานวิศวกรเพื่อประเมินราคาซ่อมบำรุงเครื่องจักร CNC Machine Tools ระบบเมคคาทรอนิกส์ อะไหล่ หรือขอรายละเอียดข้อมูลเพิ่มเติม",
+      "CNC Machine Tools service enquiries, spare parts and quotations.",
       { max: 300, rows: 3 }
     ),
   }),
   hero: group("ส่วนเปิด", {
     title: text("หัวข้อ", "ติดต่อเรา", "Contact Us", { max: 80 }),
-    text: text("คำอธิบาย", "ปรึกษางานเครื่องจักร CNC สอบถามอะไหล่ และขอใบเสนอราคา", "CNC machine service enquiries, spare parts and quotations.", { max: 300 }),
+    text: text("คำอธิบาย", "ปรึกษางานเครื่องจักร CNC Machine Tools สอบถามอะไหล่ และขอใบเสนอราคา", "CNC Machine Tools service enquiries, spare parts and quotations.", { max: 300 }),
   }),
   info: group("ข้อมูลบริษัท", {
     contactPersonLabel: text("คำว่า ชื่อผู้ติดต่อ", "ชื่อผู้ติดต่อ:", "Contact Person:", { max: 60 }),
@@ -615,23 +627,23 @@ export const productsPage = {
   seo: group("SEO", {
     title: text(
       "ชื่อหน้า",
-      "จำหน่ายอะไหล่เครื่องจักร CNC มือสองและปรับสภาพ | บริษัท แอ็บโซลูท ดีไซน์ แอนด์ เซอร์วิส จำกัด",
-      "CNC Machine Parts and Equipment | Absolute Design and Service"
+      "จำหน่ายอะไหล่เครื่องจักร CNC Machine Tools มือสองและปรับสภาพ | บริษัท แอ็บโซลูท ดีไซน์ แอนด์ เซอร์วิส จำกัด",
+      "CNC Machine Tools Parts and Equipment | Absolute Design and Service"
     ),
     description: textarea(
       "คำอธิบาย",
-      "จำหน่ายอะไหล่เครื่องจักร CNC อุปกรณ์ไฟฟ้า–อิเล็กทรอนิกส์ และชิ้นส่วนเครื่องกล",
-      "CNC machine spare parts, electrical and electronic equipment, and mechanical components.",
+      "จำหน่ายอะไหล่เครื่องจักร CNC Machine Tools อุปกรณ์ไฟฟ้า–อิเล็กทรอนิกส์ และชิ้นส่วนเครื่องกล",
+      "CNC Machine Tools spare parts, electrical and electronic equipment, and mechanical components.",
       { max: 300, rows: 3 }
     ),
   }),
   hero: group("ส่วนเปิด", {
-    image: image("ภาพพื้นหลัง", "/site/img/products-00c123a560.jpg"),
+    image: image("ภาพพื้นหลัง", "/site/img/products-cover-v148.webp"), // ปกเต็มแนวกว้าง Demo V148 (product-cover-source.webp)
     title: text("หัวข้อ", "สินค้าและอะไหล่เครื่องจักร", "Products and Machine Spare Parts", { max: 80 }),
     text: textarea(
       "คำอธิบาย (1 บรรทัด = 1 บรรทัดบนเว็บ)",
-      "จำหน่ายอะไหล่เครื่องจักร CNC อุปกรณ์ไฟฟ้า–อิเล็กทรอนิกส์ และชิ้นส่วนเครื่องกล",
-      "CNC machine spare parts, electrical and electronic equipment, and mechanical components",
+      "จำหน่ายอะไหล่เครื่องจักร CNC Machine Tools อุปกรณ์ไฟฟ้า–อิเล็กทรอนิกส์ และชิ้นส่วนเครื่องกล",
+      "CNC Machine Tools spare parts, electrical and electronic equipment, and mechanical components",
       { max: 400, rows: 2 }
     ),
     notice: text("ข้อความแจ้งใต้ส่วนเปิด", "กรุณาสอบถามราคา สถานะสินค้า และเงื่อนไขก่อนสั่งซื้อ", "Please enquire about prices, availability and terms before ordering.", { max: 300 }),

@@ -8,7 +8,7 @@ import { WORK_CATEGORIES, parseWorkInput, slugifyWork, type Work, type WorkCateg
 // จัดการผลงาน (Portfolio) ที่แสดงในหน้า "ผลงานของเรา"
 
 
-type Form = Omit<Work, "id" | "createdAt" | "updatedAt" | "sortOrder"> & { sortOrder: string; slugTouched: boolean };
+type Form = Omit<Work, "id" | "createdAt" | "updatedAt" | "sortOrder" | "homeOrder"> & { sortOrder: string; homeOrder: string; slugTouched: boolean };
 
 const blank: Form = {
   slug: "",
@@ -29,6 +29,8 @@ const blank: Form = {
   videos: [],
   isPublished: true,
   sortOrder: "0",
+  showOnHome: false,
+  homeOrder: "0",
 };
 
 const inputCls =
@@ -117,7 +119,7 @@ export default function WorksManager() {
     setEditing("new");
   }
   function openEdit(w: Work) {
-    setForm({ ...w, sortOrder: String(w.sortOrder), slugTouched: true });
+    setForm({ ...w, sortOrder: String(w.sortOrder), homeOrder: String(w.homeOrder), slugTouched: true });
     setFormError("");
     setEditing(w);
   }
@@ -138,7 +140,7 @@ export default function WorksManager() {
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    const check = parseWorkInput({ ...form, sortOrder: Number(form.sortOrder || 0) });
+    const check = parseWorkInput({ ...form, sortOrder: Number(form.sortOrder || 0), homeOrder: Number(form.homeOrder || 0) });
     if (!check.ok) return setFormError(check.message);
     setSaving(true);
     try {
@@ -183,7 +185,10 @@ export default function WorksManager() {
     if (res.ok) {
       const updated: Work = await res.json();
       setWorks((l) => l.map((x) => (x.id === w.id ? updated : x)));
-    } else setNotice({ ok: false, text: "เปลี่ยนสถานะไม่สำเร็จ" });
+    } else {
+      const data = await res.json().catch(() => null);
+      setNotice({ ok: false, text: data?.message || "เปลี่ยนสถานะไม่สำเร็จ" });
+    }
   }
 
   return (
@@ -228,7 +233,10 @@ export default function WorksManager() {
               {/* eslint-disable-next-line @next/next/no-img-element -- รูปปกผลงาน */}
               <img src={w.coverUrl} alt="" className="h-44 w-full bg-[#eef5f5] object-contain" />
               <div className="p-4">
-                <p className="text-xs font-medium text-[#008080]">{catLabel(w.category)}</p>
+                <p className="text-xs font-medium text-[#008080]">
+                  {catLabel(w.category)}
+                  {w.showOnHome && <span className="ml-2 rounded bg-[#fff4d6] px-1.5 py-0.5 text-[#7a5300]">หน้าแรก #{w.homeOrder}</span>}
+                </p>
                 <h2 className="mt-1 font-semibold leading-snug">{w.title}</h2>
                 {w.titleEn ? <p className="mt-0.5 text-sm text-[#53696b]" lang="en">{w.titleEn}</p> : <p className="mt-0.5 text-sm text-[#7a5300]">ยังไม่มีภาษาอังกฤษ</p>}
                 <div className="mt-4 flex items-center justify-between gap-2">
@@ -237,7 +245,15 @@ export default function WorksManager() {
                     {w.isPublished ? "เผยแพร่" : "ซ่อน"}
                   </label>
                   <div className="flex gap-2">
-                    <a href={`/th/portfolio/${w.slug}`} target="_blank" rel="noreferrer" className={`${btn} inline-flex items-center`}>ดู ↗</a>
+                    {/* ร่าง: เปิดหน้าดูตัวอย่าง (เห็นเฉพาะผู้ดูแล) · เผยแพร่แล้ว: เปิดหน้าจริง */}
+                    <a
+                      href={w.isPublished ? `/th/portfolio/${w.slug}` : `/th/portfolio/preview/${w.id}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className={`${btn} inline-flex items-center`}
+                    >
+                      {w.isPublished ? "ดู ↗" : "ดูตัวอย่าง ↗"}
+                    </a>
                     <button type="button" className={btn} onClick={() => openEdit(w)}>แก้ไข</button>
                   </div>
                 </div>
@@ -279,6 +295,19 @@ export default function WorksManager() {
                 <input type="checkbox" role="switch" checked={form.isPublished} onChange={(e) => set("isPublished", e.target.checked)} className="h-5 w-5 accent-[#008080]" />
                 <span className="text-sm font-medium">เผยแพร่บนเว็บไซต์</span>
               </label>
+              <div className="flex flex-wrap items-end gap-4">
+                <label className="inline-flex cursor-pointer items-center gap-3">
+                  <input type="checkbox" role="switch" checked={form.showOnHome} onChange={(e) => set("showOnHome", e.target.checked)} className="h-5 w-5 accent-[#008080]" />
+                  <span className="text-sm font-medium">แสดงในแกลเลอรีหน้าแรก</span>
+                </label>
+                {form.showOnHome && (
+                  <label className="flex flex-col text-sm font-medium">
+                    ลำดับในหน้าแรก (น้อย = แสดงก่อน)
+                    <input type="number" step="1" className={`${inputCls} mt-1 w-40`} value={form.homeOrder} onChange={(e) => set("homeOrder", e.target.value)} />
+                  </label>
+                )}
+              </div>
+              <p className="-mt-2 text-xs text-[#53696b]">หน้าแรกแสดงเฉพาะผลงานที่เผยแพร่และเลือกไว้ · ซ่อนผลงาน = หายจากหน้าแรกด้วย</p>
 
               <div>
                 <p className="mb-1.5 text-sm font-medium">ชื่อผลงาน</p>

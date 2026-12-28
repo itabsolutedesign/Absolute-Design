@@ -424,6 +424,8 @@ model Work {
   videos        Json         @default("[]") // [{ "src": คลิปเต็ม, "preview": คลิปสั้นสำหรับแกลเลอรี, "poster": รูปปกคลิป, "caption", "captionEn" }]
   isPublished   Boolean      @default(true)
   sortOrder     Int          @default(0) // น้อย = แสดงก่อน
+  showOnHome    Boolean      @default(false) // แสดงในแกลเลอรีหน้าแรก (ใช้ผลงานชุดเดียวกับหน้าผลงาน)
+  homeOrder     Int          @default(0) // ลำดับในหน้าแรก (น้อย = แสดงก่อน)
   createdAt     DateTime     @default(now())
   updatedAt     DateTime     @updatedAt
 

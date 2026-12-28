@@ -19,6 +19,7 @@
     "db:deploy:prod": "dotenv run -q -f .env.prod -- prisma migrate deploy",
     "db:seed:control": "dotenv run -q -f .env.dev -- tsx scripts/control-seed.mjs --allow-destructive",
     "db:import:demo-works": "dotenv run -q -f .env.dev -- tsx scripts/import-demo-works.mjs",
+    "db:apply:demo-v148-texts": "dotenv run -q -f .env.dev -- tsx scripts/apply-demo-v148-texts.mjs",
     "db:seed:prod": "prisma generate && SEED_MODE=production dotenv run -q -f .env.prod -- prisma db seed",
     "postinstall": "prisma generate && (prisma skills sync || exit 0)"
   },

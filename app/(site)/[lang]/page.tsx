@@ -7,8 +7,10 @@ import { getSitePage } from "@/lib/cms/store";
 import { href } from "@/lib/site/dictionary";
 import { ServiceIcon, type IconName } from "@/components/site/icons";
 import SiteMain from "@/components/site/SiteMain";
+import PortfolioGallery from "@/components/site/PortfolioGallery";
+import { listHomeWorks } from "@/lib/site/works";
 
-// หน้าแรก: ส่วนเปิด (hero) + บริการหลัก + ชวนติดต่อ
+// หน้าแรก: ส่วนเปิด (hero) + แกลเลอรีผลงาน (เลือกในหลังบ้าน > รายการผลงาน > แสดงในหน้าแรก) + บริการหลัก + ชวนติดต่อ
 // ข้อความ/รูปแก้ได้ที่หลังบ้าน > เว็บไซต์ > หน้าแรก
 // คลาสและ data-astro-cid ตรงกับต้นแบบ เพื่อใช้ CSS ชุดเดียวกัน (app/(site)/site.css)
 const hero = { "data-astro-cid-6o27kgmg": "" };
@@ -24,7 +26,7 @@ export async function generateMetadata({ params }: PageProps<"/[lang]">): Promis
 export default async function HomePage({ params }: PageProps<"/[lang]">) {
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
-  const t = await getSitePage("home", lang);
+  const [t, works, portfolio] = await Promise.all([getSitePage("home", lang), listHomeWorks(lang), getSitePage("portfolio", lang)]);
 
   return (
     <SiteMain outline={false}>
@@ -65,6 +67,9 @@ export default async function HomePage({ params }: PageProps<"/[lang]">) {
         </div>
       </section>
 
+      {/* แกลเลอรีรูป+คลิปงานจริงแบบลดหลั่น (Demo V148) — ใช้ผลงานชุดเดียวกับหน้าผลงาน ไม่มีปุ่มหมวด */}
+      {works.length > 0 && <PortfolioGallery works={works} t={portfolio.list} base={href(lang, "portfolio")} filters={false} />}
+
       <section className="readable-services" aria-label={t.services.label} {...svc}>
         <div className="services-container" {...svc}>
           <div className="readable-grid" {...svc}>
@@ -89,7 +94,8 @@ export default async function HomePage({ params }: PageProps<"/[lang]">) {
         </div>
       </section>
 
-      <section className="py-16 bg-white" {...hero}>
+      {/* กรอบ CTA เขียวเข้มมุมมน (ads-contact-cta) ปุ่มเดียวไปหน้าติดต่อ */}
+      <section className="py-16 bg-white ads-contact-cta" {...hero}>
         <div className="max-w-4xl mx-auto px-6 text-center" {...hero}>
           <h2 className="text-3xl font-bold mb-5" {...hero}>
             {t.cta.title}

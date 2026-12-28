@@ -23,10 +23,15 @@ export default async function ProductsView({
   const text = category ? category.description || t.hero.text : t.hero.text;
   return (
     <SiteMain>
-      <section className="site-cover relative overflow-hidden py-12 sm:py-16 bg-slate-50" {...c}>
+      {/* ปก (Demo V148): คอมมีชั้นพื้นภาพนุ่มเต็มกว้าง + ภาพหลัก ~90% ขอบไล่จาง · มือถือใช้ภาพเต็มกว้าง (CSS product-cover-*) */}
+      <section className="site-cover product-cover relative overflow-hidden py-12 sm:py-16 bg-slate-50" {...c}>
         {t.hero.image && (
-          // eslint-disable-next-line @next/next/no-img-element -- ภาพพื้นหลังจาง ๆ
-          <img src={t.hero.image} alt="" className="absolute inset-0 w-full h-full object-cover opacity-[0.16]" {...c} />
+          <div className="product-cover-media" aria-hidden="true">
+            {/* eslint-disable-next-line @next/next/no-img-element -- ภาพพื้นหลังจาง ๆ */}
+            <img className="product-cover-backdrop" src={t.hero.image} alt="" />
+            {/* eslint-disable-next-line @next/next/no-img-element -- ภาพพื้นหลังจาง ๆ */}
+            <img src={t.hero.image} alt="" className="product-cover-image absolute inset-0 w-full h-full object-cover opacity-[0.16]" {...c} />
+          </div>
         )}
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-4 relative z-10" {...c}>
           <h1 className="products-fade text-3xl sm:text-5xl font-black text-slate-900 leading-tight font-['Prompt']" {...c}>
@@ -44,7 +49,7 @@ export default async function ProductsView({
         </div>
       </section>
       {t.hero.notice && (
-        <p className="max-w-7xl mx-auto px-6 pt-5 text-sm text-slate-500" {...c}>
+        <p className="ads-products-order-note" {...c}>
           {t.hero.notice}
         </p>
       )}

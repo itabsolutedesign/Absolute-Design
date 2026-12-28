@@ -51,6 +51,15 @@ export default async function ContactPage({ params }: PageProps<"/[lang]/contact
   return (
     <SiteMain>
       <section className="site-cover contact-cover" {...c}>
+        {/* ภาพปกแบบ collage ตาม Demo V148 (ตำแหน่ง/ขนาดต่อจอกำหนดใน site.css: .contact-cover-*) */}
+        <div className="contact-cover-collage" aria-hidden="true">
+          {/* eslint-disable-next-line @next/next/no-img-element -- ภาพตกแต่งปก */}
+          <img className="contact-cover-cnc" src="/site/img/contact-cnc-controls.webp" alt="" />
+          {/* eslint-disable-next-line @next/next/no-img-element -- ภาพตกแต่งปก */}
+          <img className="contact-cover-simulator" src="/site/img/contact-simulator-cutout.webp" alt="" />
+          {/* eslint-disable-next-line @next/next/no-img-element -- ภาพตกแต่งปก */}
+          <img className="contact-cover-fanuc" src="/site/img/contact-fanuc.webp" alt="" />
+        </div>
         <div className="contact-cover-inner" {...c}>
           <div className="contact-cover-copy" {...c}>
             <h1 {...c}>{t.hero.title}</h1>
