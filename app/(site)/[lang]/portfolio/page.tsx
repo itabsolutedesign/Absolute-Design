@@ -4,11 +4,12 @@ import { isLocale } from "@/lib/i18n";
 import { getSitePage } from "@/lib/cms/store";
 import { href } from "@/lib/site/dictionary";
 import { listWorks } from "@/lib/site/works";
-import PortfolioBrowser from "@/components/site/PortfolioBrowser";
+import PortfolioGallery from "@/components/site/PortfolioGallery";
 import SiteMain from "@/components/site/SiteMain";
 import WorkCollage from "@/components/site/WorkCollage";
 
 // ผลงาน: ข้อความแก้ได้ที่หลังบ้าน > เว็บไซต์ > ผลงาน, รายการผลงานจัดการที่ เว็บไซต์ > รายการผลงาน
+// ไทยและอังกฤษใช้รายการผลงานชุดเดียวกัน (listWorks) และตัวกรองเดียวกัน
 const c = { "data-astro-cid-dg5c2hnf": "" };
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/portfolio">): Promise<Metadata> {
@@ -38,11 +39,8 @@ export default async function PortfolioPage({ params }: PageProps<"/[lang]/portf
           )}
         </div>
       </section>
-      <section className="bg-white py-10 sm:py-12" {...c}>
-        <div className="max-w-6xl mx-auto px-5 sm:px-8" {...c}>
-          <PortfolioBrowser works={works} t={t.list} base={href(lang, "portfolio")} />
-        </div>
-      </section>
+      {/* รูปและคลิปเป็นชุดลดหลั่นชุดเดียว ปุ่มหมวดอยู่ใต้แกลเลอรี (Demo V148) */}
+      <PortfolioGallery works={works} t={t.list} base={href(lang, "portfolio")} />
     </SiteMain>
   );
 }

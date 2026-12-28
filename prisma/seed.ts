@@ -357,7 +357,7 @@ async function seedWorks() {
   const works = [
     {
       slug: "siemens-s5-to-s7-300-plc-upgrade",
-      category: "control" as const,
+      category: "upgrade" as const,
       title: "อัปเกรด PLC จาก Siemens S5 เป็น S7‑300\nสำหรับเครื่องอัดเศษโลหะ",
       titleEn: "Siemens S5 to S7-300 PLC Upgrade\nfor a Scrap Press Machine",
       description:

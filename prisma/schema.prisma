@@ -394,9 +394,14 @@ model AdminAuditLog {
   @@map("admin_audit_logs")
 }
 
+// หมวดผลงาน (ปุ่มกรองหน้าเว็บ: งานทั้งหมด + 5 หมวด) — "งานทั้งหมด" เป็นตัวกรอง ไม่ใช่หมวดที่บันทึก
 enum WorkCategory {
-  control // งานปรับปรุงระบบ
+  onsite // งานบริการหน้างาน
+  mechanical // งานเครื่องกล
+  upgrade // งานปรับปรุงและอัปเกรด (เดิม control: งานปรับปรุงระบบ — รวมงาน Improvement)
   repair // งานซ่อมอุปกรณ์
+  inspection // งานตรวจเช็กและทดสอบ
+  training // งานอบรม — แสดงเฉพาะใน "งานทั้งหมด" ไม่มีปุ่มหมวดแยก
 }
 
 // ผลงาน (หน้า /[lang]/portfolio)
@@ -416,6 +421,7 @@ model Work {
   beforeUrl     String       @default("") // มีทั้งก่อนและหลัง = แสดงแถบเลื่อนเทียบภาพ
   afterUrl      String       @default("")
   photos        Json         @default("[]") // [{ "src": "...", "caption": "...", "captionEn": "..." }]
+  videos        Json         @default("[]") // [{ "src": คลิปเต็ม, "preview": คลิปสั้นสำหรับแกลเลอรี, "poster": รูปปกคลิป, "caption", "captionEn" }]
   isPublished   Boolean      @default(true)
   sortOrder     Int          @default(0) // น้อย = แสดงก่อน
   createdAt     DateTime     @default(now())

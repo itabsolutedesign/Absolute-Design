@@ -43,3 +43,94 @@ h1[data-astro-cid-wvoby4lr],h3[data-astro-cid-wvoby4lr]{text-wrap:balance}
 /* โลโก้ใช้ <img> แทน <svg> inline (เฟืองหมุนด้วย CSS ภายในไฟล์ SVG) */
 .brand-art[data-astro-cid-ng3z656y] img{width:100%;height:auto;display:block}
 .compact[data-astro-cid-ng3z656y] .brand-art[data-astro-cid-ng3z656y] img{height:100%}
+
+/* ───────── แกลเลอรีผลงาน (Demo V148: original-trial.css + cover-consistency.css) ─────────
+   รูป/คลิปชุดลดหลั่นชุดเดียว ครั้งละ 6 รายการ · มือถือ ≤ 640px เลื่อนแนวนอนทีละการ์ด
+   ปุ่ม < > ขอบซ้าย–ขวา · ไม่แสดงตัวเลขจำนวน/ลำดับชุด · ปุ่มหมวดใต้แกลเลอรี */
+.ads-trial-gallery{background:#f7fafa;padding:34px 0 30px}
+.ads-gallery-inner{max-width:1200px;width:calc(100% - 48px);margin:auto;position:relative}
+.ads-trial-gallery .work-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,clamp(140px,16vw,210px));gap:16px}
+.ads-trial-gallery .ads-work-card{display:block;position:relative;min-width:0;overflow:hidden;border-radius:10px;background:#102e32}
+.ads-trial-gallery .media{position:relative;aspect-ratio:4/5;overflow:hidden}
+.ads-trial-gallery .ads-work-card .media{height:100%;aspect-ratio:auto}
+.ads-trial-gallery .media img,.ads-trial-gallery .media video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center center;transition:transform .4s}
+.ads-trial-gallery .media video{opacity:0;pointer-events:none}
+.ads-trial-gallery .media.playing video{opacity:1}
+.ads-trial-gallery .ads-work-card:hover img,.ads-trial-gallery .ads-work-card:hover video{transform:scale(1.02)}
+.ads-trial-gallery .tag{position:absolute;top:12px;left:12px;z-index:2;background:#103736b8;color:#fff;padding:4px 8px;border-radius:4px;font-size:10px}
+.ads-trial-gallery .arrow{position:absolute;bottom:14px;right:14px;color:#fff;font-size:20px;z-index:3}
+/* ชื่องานแสดงเมื่อชี้/โฟกัส — ตัวอักษรคม ไม่มีเงาขาว/เส้นขอบ ไม่ขยับ */
+.ads-trial-gallery .caption{position:absolute;bottom:0;left:0;right:0;z-index:2;padding:45px 45px 20px 18px;background:linear-gradient(transparent,#08292be8);color:#fff;opacity:0;pointer-events:none;transition:opacity .16s ease}
+.ads-trial-gallery .caption h3{margin:0;color:#fff;font-family:"Prompt",system-ui,sans-serif;font-size:15px;font-weight:600;line-height:1.6;letter-spacing:0;text-shadow:none;-webkit-text-stroke:0}
+.ads-trial-gallery .ads-work-card:hover .caption,.ads-trial-gallery .ads-work-card:focus-visible .caption{opacity:1}
+.ads-trial-gallery .ads-work-card:focus-visible{outline:3px solid #008080;outline-offset:3px}
+.ads-gallery-empty{padding:48px 0;text-align:center;color:#64748b}
+/* ปุ่มหยุด/เล่นคลิปอัตโนมัติ: ซ่อนจากสายตา แต่โฟกัสด้วยคีย์บอร์ดได้ */
+.ads-motion-access{position:absolute!important;width:1px;height:1px;padding:0!important;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;background:#fff;border:1px solid #d4e4e1;border-radius:8px;color:#008080;font-size:12px}
+.ads-motion-access:focus-visible{position:relative!important;width:auto;height:auto;padding:10px!important;margin:0 0 12px;clip-path:none}
+/* ปุ่ม < > ขอบซ้าย–ขวาของชุดภาพ */
+.ads-gallery-bottom{display:block}
+.ads-trial-gallery .mobile-controls button{position:absolute;top:50%;transform:translateY(-50%);z-index:5;width:44px;height:60px;border-radius:7px;background:#073b3bd9;border:1px solid #ffffff70;color:#fff;font-size:30px;line-height:1;display:grid;place-items:center;box-shadow:0 2px 10px #0002;cursor:pointer}
+.ads-trial-gallery #previous{left:8px}
+.ads-trial-gallery #next{right:8px}
+.ads-trial-gallery .mobile-controls button:disabled{background:#073b3b70;color:#ffffff80;border-color:#ffffff40;cursor:default}
+/* ปุ่มหมวด: เขียวอ่อน ปุ่มที่เลือกเป็นสีเข้ม — เรียงเหมือนกันทั้งคอมและมือถือ */
+.ads-portfolio-filters{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin:32px auto 0;max-width:1200px;width:calc(100% - 48px)}
+.ads-portfolio-filters .work-filter{border:1px solid #b2d8d5;border-radius:12px;padding:12px 20px;font-weight:700;background:#e0f0ef;color:#155e63;cursor:pointer;transition:background-color .16s ease,border-color .16s ease,color .16s ease}
+.ads-portfolio-filters .work-filter:hover{background:#cce6e3;border-color:#7fbcb6}
+.ads-portfolio-filters .work-filter[aria-pressed="true"]{background:#00858b;border-color:#00858b;color:#fff}
+.ads-portfolio-filters .work-filter[aria-pressed="true"]:hover{background:#006f75;border-color:#006f75}
+.ads-portfolio-filters .work-filter:focus-visible{outline:3px solid #0f766e;outline-offset:3px}
+/* คอม: กริด 12 คอลัมน์ / 6 แถว รายการที่ 1 และ 4 เป็นภาพหลัก */
+@media(min-width:641px){
+.ads-trial-gallery{padding:28px 0}
+.ads-gallery-inner{max-width:1440px;width:calc(100% - 40px)}
+.ads-trial-gallery .work-grid{grid-template-columns:repeat(12,minmax(0,1fr));grid-template-rows:repeat(6,clamp(65px,7.2vw,100px));gap:12px}
+.ads-trial-gallery .ads-work-card{border-radius:8px}
+.ads-trial-gallery .ads-work-card:nth-child(1){grid-column:1 / 5;grid-row:1 / 5}
+.ads-trial-gallery .ads-work-card:nth-child(2){grid-column:5 / 9;grid-row:1 / 3}
+.ads-trial-gallery .ads-work-card:nth-child(3){grid-column:9 / 13;grid-row:1 / 3}
+.ads-trial-gallery .ads-work-card:nth-child(4){grid-column:5 / 10;grid-row:3 / 7}
+.ads-trial-gallery .ads-work-card:nth-child(5){grid-column:10 / 13;grid-row:3 / 7}
+.ads-trial-gallery .ads-work-card:nth-child(6){grid-column:1 / 5;grid-row:5 / 7}
+.ads-trial-gallery .is-photo:nth-child(2) img{object-position:center 38%}
+.ads-trial-gallery .is-photo:nth-child(3) img,.ads-trial-gallery .is-photo:nth-child(6) img{object-position:center 35%}
+/* ชุดที่มีไม่ครบ 6 รายการ: ใช้จำนวนจริง ยังคงลดหลั่น ไม่เติมช่องว่างปลอม */
+.ads-trial-gallery .work-grid[data-count="1"]{grid-template-columns:minmax(0,1fr);grid-template-rows:clamp(320px,38vw,520px)}
+.ads-trial-gallery .work-grid[data-count="2"]{grid-template-columns:repeat(12,minmax(0,1fr));grid-template-rows:clamp(320px,38vw,520px)}
+.ads-trial-gallery .work-grid[data-count="2"] .ads-work-card:nth-child(1){grid-column:1 / 8;grid-row:1}
+.ads-trial-gallery .work-grid[data-count="2"] .ads-work-card:nth-child(2){grid-column:8 / 13;grid-row:1}
+.ads-trial-gallery .work-grid[data-count="1"] .ads-work-card{grid-column:1;grid-row:1}
+.ads-trial-gallery .work-grid[data-count="3"]{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:clamp(320px,38vw,520px)}
+.ads-trial-gallery .work-grid[data-count="3"] .ads-work-card{grid-column:auto;grid-row:auto}
+.ads-trial-gallery .work-grid[data-count="4"] .ads-work-card:nth-child(1){grid-column:1 / 6;grid-row:1 / 7}
+.ads-trial-gallery .work-grid[data-count="4"] .ads-work-card:nth-child(2){grid-column:6 / 10;grid-row:1 / 4}
+.ads-trial-gallery .work-grid[data-count="4"] .ads-work-card:nth-child(3){grid-column:10 / 13;grid-row:1 / 4}
+.ads-trial-gallery .work-grid[data-count="4"] .ads-work-card:nth-child(4){grid-column:6 / 13;grid-row:4 / 7}
+.ads-trial-gallery .work-grid[data-count="5"] .ads-work-card:nth-child(5){grid-column:10 / 13;grid-row:3 / 7}
+.ads-trial-gallery .work-grid[data-count="5"] .ads-work-card:nth-child(4){grid-column:1 / 10;grid-row:5 / 7}
+.ads-trial-gallery .work-grid[data-count="5"] .ads-work-card:nth-child(1){grid-column:1 / 5;grid-row:1 / 5}
+.ads-trial-gallery .work-grid[data-count="5"] .ads-work-card:nth-child(2){grid-column:5 / 10;grid-row:1 / 3}
+.ads-trial-gallery .work-grid[data-count="5"] .ads-work-card:nth-child(3){grid-column:5 / 10;grid-row:3 / 5}
+.ads-trial-gallery .work-grid[data-count="5"] .ads-work-card:nth-child(5){grid-column:10 / 13;grid-row:1 / 7}
+}
+@media(max-width:1023px){.ads-gallery-inner{width:calc(100% - 40px)}}
+/* มือถือ: แถบเลื่อนแนวนอนทีละการ์ด scroll snap สัดส่วน 4:5 ไม่เกิน 65vh */
+@media(max-width:640px){
+.ads-trial-gallery{padding:26px 0}
+.ads-gallery-inner{width:calc(100% - 32px)}
+.ads-trial-gallery .work-grid{display:flex;grid-template-rows:none;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.ads-trial-gallery .work-grid::-webkit-scrollbar{display:none}
+.ads-trial-gallery .ads-work-card{flex:0 0 100%;scroll-snap-align:start}
+.ads-trial-gallery .ads-work-card .media{height:auto;aspect-ratio:4/5;max-height:65vh}
+.ads-trial-gallery .mobile-controls button{width:34px;height:48px;font-size:25px}
+.ads-trial-gallery #previous{left:5px}
+.ads-trial-gallery #next{right:5px}
+.ads-portfolio-filters{width:calc(100% - 32px);gap:10px;margin-top:24px}
+.ads-portfolio-filters .work-filter{padding:10px 16px;font-size:14px}
+}
+@media(prefers-reduced-motion:reduce){.ads-trial-gallery *{transition:none!important}}
+/* รายละเอียดผลงาน: รูปย่อของคลิปมีเครื่องหมาย ▶ */
+.case-thumbnails[data-astro-cid-53auzzrf] button[data-media-kind=video]{position:relative}
+.case-thumb-play{position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-size:18px;text-shadow:0 1px 4px #0008;pointer-events:none}
+.case-main-photo[data-astro-cid-53auzzrf] video{width:100%;max-height:75vh;display:block}

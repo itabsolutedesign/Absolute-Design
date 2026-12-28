@@ -1,5 +1,5 @@
 import type { Work as DbWork } from "@/generated/prisma/client";
-import { sanitizePhotos, type Work } from "@/lib/works";
+import { sanitizePhotos, sanitizeVideos, type Work } from "@/lib/works";
 
 export const toWork = (w: DbWork): Work => ({
   id: w.id,
@@ -17,6 +17,7 @@ export const toWork = (w: DbWork): Work => ({
   beforeUrl: w.beforeUrl,
   afterUrl: w.afterUrl,
   photos: sanitizePhotos(w.photos),
+  videos: sanitizeVideos(w.videos),
   isPublished: w.isPublished,
   sortOrder: w.sortOrder,
   createdAt: w.createdAt.toISOString(),

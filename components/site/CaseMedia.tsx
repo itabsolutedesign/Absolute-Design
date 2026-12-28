@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 
-// รูปในหน้ารายละเอียดผลงาน: แถบเลื่อนเทียบก่อน–หลัง + รูปย่อให้เลือก (เหมือนต้นแบบ)
+// สื่อในหน้ารายละเอียดผลงาน: คลิปเต็ม (controls + poster ไม่เล่นเสียงเอง) + รูป + แถบเลื่อนเทียบก่อน–หลัง
+// พร้อมรูปย่อให้เลือก (แม่แบบงาน PLC Siemens S5 → S7-300) — หน้ารายละเอียดแสดงรูป/คลิปเต็ม ไม่ครอป
 const c = { "data-astro-cid-53auzzrf": "" };
 
 type Texts = { before: string; after: string; compare: string; drag: string; selectPhoto: string };
@@ -11,15 +12,22 @@ export default function CaseMedia({
   title,
   beforeUrl,
   afterUrl,
-  photos,
+  photos: photoList,
+  videos = [],
   t,
 }: {
   title: string;
   beforeUrl: string;
   afterUrl: string;
   photos: { src: string; caption: string }[];
+  videos?: { src: string; poster: string; caption: string }[];
   t: Texts;
 }) {
+  // คลิปก่อน แล้วตามด้วยรูป (ลำดับเดียวกับหลังบ้าน)
+  const photos: { src: string; caption: string; video?: boolean; poster?: string }[] = [
+    ...videos.map((v) => ({ src: v.src, caption: v.caption, video: true, poster: v.poster })),
+    ...photoList,
+  ];
   const hasCompare = Boolean(beforeUrl && afterUrl);
   const [mode, setMode] = useState<"compare" | number>(hasCompare ? "compare" : 0);
   const [split, setSplit] = useState(50);
@@ -76,13 +84,26 @@ export default function CaseMedia({
         )}
         {photos.length > 0 && (
           <div data-media-panel="" className="case-main-photo" hidden={mode === "compare"} {...c}>
-            {/* eslint-disable-next-line @next/next/no-img-element -- รูปจากหลังบ้าน */}
-            <img
-              id="case-main-image"
-              src={photos[mode === "compare" ? 0 : mode].src}
-              alt={mode === "compare" ? title : photos[mode].caption || title}
-              {...c}
-            />
+            {photos[mode === "compare" ? 0 : mode].video ? (
+              <video
+                key={photos[mode === "compare" ? 0 : mode].src}
+                src={photos[mode === "compare" ? 0 : mode].src}
+                poster={photos[mode === "compare" ? 0 : mode].poster || undefined}
+                controls
+                playsInline
+                preload="metadata"
+                aria-label={photos[mode === "compare" ? 0 : mode].caption || title}
+                {...c}
+              />
+            ) : (
+              // eslint-disable-next-line @next/next/no-img-element -- รูปจากหลังบ้าน
+              <img
+                id="case-main-image"
+                src={photos[mode === "compare" ? 0 : mode].src}
+                alt={mode === "compare" ? title : photos[mode].caption || title}
+                {...c}
+              />
+            )}
           </div>
         )}
       </div>
@@ -98,7 +119,7 @@ export default function CaseMedia({
             <button
               key={i}
               type="button"
-              data-media-kind="photo"
+              data-media-kind={p.video ? "video" : "photo"}
               data-photo-index={i}
               aria-pressed={mode === i}
               aria-label={label(i)}
@@ -106,15 +127,18 @@ export default function CaseMedia({
               {...c}
             >
               {/* eslint-disable-next-line @next/next/no-img-element -- รูปย่อ */}
-              <img src={p.src} alt="" {...c} />
+              {p.video ? (p.poster ? <img src={p.poster} alt="" {...c} /> : <span {...c}>▶</span>) : <img src={p.src} alt="" {...c} />}
+              {p.video && p.poster && <span className="case-thumb-play" aria-hidden="true" {...c}>▶</span>}
               {hasCompare && p.caption && <span {...c}>{p.caption}</span>}
             </button>
           ))}
         </div>
       )}
-      <p id="case-photo-count" className="photo-count" aria-live="polite" {...c}>
-        {count}
-      </p>
+      {(photos.length > 1 || hasCompare) && (
+        <p id="case-photo-count" className="photo-count" aria-live="polite" {...c}>
+          {count}
+        </p>
+      )}
     </div>
   );
 }
