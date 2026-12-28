@@ -1,5 +1,6 @@
 // นิยามช่องกรอกของแต่ละฟอร์ม (ใช้กับ FormModal)
 import type { Field } from "@/components/control/actions/FormModal";
+import { REF_SOURCES, type RefOption } from "@/lib/control/doc-calc";
 
 // ลำดับและชื่อช่องตามฟอร์มต้นฉบับ (2 คอลัมน์)
 export const customerFields: Field[] = [
@@ -193,10 +194,6 @@ export const WHT_INCOME_PRESETS: { label: string; rate: number }[] = [
   { label: "ดอกเบี้ย (ม.40(4)(ก))", rate: 1 },
   { label: "เงินปันผล (ม.40(4)(ข))", rate: 10 },
 ];
-const WHT_RATE_OPTIONS = [
-  { value: "0", label: "ไม่หัก" }, { value: "1", label: "หัก 1%" }, { value: "2", label: "หัก 2%" }, { value: "3", label: "หัก 3%" }, { value: "5", label: "หัก 5%" },
-];
-
 /** เอกสารที่มีการรับ / จ่ายเงิน (ต้องกรอกข้อมูลชำระเมื่อสถานะชำระแล้ว ตามต้นแบบ) */
 export const PAYABLE_KINDS = ["RECEIPT", "CASH_SALE", "RECEIVING", "EXPENSE", "PAYMENT_VOUCHER"];
 export const PAY_CHANNELS = [
@@ -222,7 +219,7 @@ export const EXPENSE_CATEGORIES = [
   "โปรแกรม/ซอฟท์แวร์/แอพลิเคชั่น", "ภาษีและทะเบียน", "โทรศัพท์", "ซื้อของ/วัสดุไว้ให้บริการ", "ค่าใช้จ่ายทั่วไป", "อื่น ๆ",
 ];
 
-export const documentFields = (section: "sales" | "buy" | "expenses", kind: string, parties: { value: string; label: string }[], jobs: { value: string; label: string }[]): Field[] =>
+export const documentFields = (section: "sales" | "buy" | "expenses", kind: string, parties: { value: string; label: string }[], jobs: { value: string; label: string }[], refOptions?: RefOption[]): Field[] =>
   kind === "WHT" ? whtFields(parties, jobs) : [
   { name: "number", label: "เลขที่เอกสาร", placeholder: "ว่าง = สร้างอัตโนมัติ" },
   { name: "date", label: "วันที่", type: "date", required: true },
@@ -231,12 +228,11 @@ export const documentFields = (section: "sales" | "buy" | "expenses", kind: stri
     : { name: "dueDate", label: "ครบกำหนด", type: "date", ...(section === "sales" ? { hint: "ว่าง = คำนวณจาก Credit Term ของลูกค้า" } : {}) },
   { name: "partyId", label: section === "sales" ? "ลูกค้า" : "ผู้จำหน่าย / ผู้รับเงิน", type: "select", options: parties, required: true, span: 2, ...(section === "sales" ? {} : { hint: "ไม่มีในรายการ? เพิ่มได้ที่เมนู ผู้จำหน่าย" }) },
   { name: "status", label: "สถานะ", type: "select", options: docStatusOptions(kind), required: true },
-  { name: "subtotal", label: "ยอดก่อน VAT (THB)", type: "number", required: true },
-  { name: "vatRate", label: "VAT", type: "select", options: [{ value: "7", label: "VAT 7%" }, { value: "0", label: "ไม่มี VAT" }], required: true },
-  { name: "whtRate", label: "หัก ณ ที่จ่าย", type: "select", options: WHT_RATE_OPTIONS, required: true, hint: "% ของยอดก่อน VAT" },
+  { name: "items", label: "รายการสินค้า / บริการ", type: "docitems", required: true, span: 3, refOptions: REF_SOURCES[kind] ? refOptions ?? [] : undefined,
+    refLabel: kind === "PAYMENT_VOUCHER" ? "เลือกใบสั่งซื้อ / รับสินค้า / ค่าใช้จ่าย" : "เลือกใบกำกับภาษีที่บันทึกไว้" },
   { name: "jobId", label: "งาน / PO", type: "select", options: jobs },
   { name: "refs", label: "เอกสารอ้างอิง", span: 3, placeholder: "เช่น INV2026110004 / RE2026110006" },
-  { name: "description", label: "รายการ / หมายเหตุ", type: "textarea" },
+  { name: "description", label: "หมายเหตุ", type: "textarea" },
   ...(PAYABLE_KINDS.includes(kind) ? [
     { name: "paidAt", label: section === "sales" ? "วันที่รับเงิน" : "วันที่จ่ายเงิน", type: "date", hint: "จำเป็นเมื่อสถานะ ชำระเงินแล้ว / เก็บเงินแล้ว" },
     { name: "paidAmount", label: section === "sales" ? "ยอดที่รับจริง" : "ยอดที่จ่ายจริง", type: "number", hint: "ว่าง = ยอดรวมหลังหัก ณ ที่จ่าย" },

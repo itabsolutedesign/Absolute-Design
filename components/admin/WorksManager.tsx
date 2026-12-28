@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { adminFont as plex } from "@/components/admin/font";
 import { ImageInput } from "./PageEditor";
-import { WORK_CATEGORIES, parseWorkInput, slugifyWork, type Work, type WorkCategory, type WorkPhoto } from "@/lib/works";
+import { WORK_CATEGORIES, parseWorkInput, slugifyWork, type Work, type WorkCategory, type WorkPhoto, type WorkVideo } from "@/lib/works";
 
 // จัดการผลงาน (Portfolio) ที่แสดงในหน้า "ผลงานของเรา"
 
@@ -13,7 +13,7 @@ type Form = Omit<Work, "id" | "createdAt" | "updatedAt" | "sortOrder"> & { sortO
 const blank: Form = {
   slug: "",
   slugTouched: false,
-  category: "control",
+  category: "upgrade",
   title: "",
   titleEn: "",
   description: "",
@@ -26,6 +26,7 @@ const blank: Form = {
   beforeUrl: "",
   afterUrl: "",
   photos: [],
+  videos: [],
   isPublished: true,
   sortOrder: "0",
 };
@@ -111,7 +112,7 @@ export default function WorksManager() {
   };
 
   function openNew() {
-    setForm({ ...blank, category: cat === "all" ? "control" : cat });
+    setForm({ ...blank, category: cat === "all" ? "upgrade" : cat });
     setFormError("");
     setEditing("new");
   }
@@ -126,6 +127,13 @@ export default function WorksManager() {
     const next = [...form.photos];
     [next[i], next[i + d]] = [next[i + d], next[i]];
     set("photos", next);
+  };
+
+  const setVideo = (i: number, v: Partial<WorkVideo>) => set("videos", form.videos.map((x, j) => (j === i ? { ...x, ...v } : x)));
+  const moveVideo = (i: number, d: number) => {
+    const next = [...form.videos];
+    [next[i], next[i + d]] = [next[i + d], next[i]];
+    set("videos", next);
   };
 
   async function submit(e: FormEvent) {
@@ -326,6 +334,51 @@ export default function WorksManager() {
                   {form.photos.length < 30 && (
                     <button type="button" className={`${btn} mt-3 h-10 px-4 text-[#008080]`} onClick={() => set("photos", [...form.photos, { src: "", caption: "", captionEn: "" }])}>
                       + เพิ่มรูป
+                    </button>
+                  )}
+                </div>
+
+                <div>
+                  <p className="mb-1 text-sm font-medium">คลิปวิดีโอ</p>
+                  <p className="mb-2 text-xs text-[#53696b]">
+                    คลิปแรกใช้ในแกลเลอรีหน้าผลงาน: เล่น <b>คลิปพรีวิว</b> แบบปิดเสียงทีละคลิป และใช้ <b>รูปปกคลิป</b> จนกว่าคลิปจะพร้อม ·
+                    หน้ารายละเอียดเปิด <b>คลิปเต็ม</b> พร้อมปุ่มควบคุม · ใส่ลิงก์ไฟล์ในเว็บ (/site/... หรือ /media/...) หรือ https · แนะนำ MP4 (H.264)
+                  </p>
+                  <div className="grid gap-3">
+                    {form.videos.map((v, i) => (
+                      <div key={i} className="rounded-lg border border-[#d4e3e3] bg-[#f6fbfb] p-4">
+                        <div className="mb-3 flex items-center justify-between">
+                          <span className="text-sm font-medium text-[#3d5456]">คลิป {i + 1}</span>
+                          <div className="flex gap-1.5">
+                            <button type="button" className={btn} disabled={i === 0} onClick={() => moveVideo(i, -1)} aria-label="เลื่อนขึ้น">↑</button>
+                            <button type="button" className={btn} disabled={i === form.videos.length - 1} onClick={() => moveVideo(i, 1)} aria-label="เลื่อนลง">↓</button>
+                            <button type="button" className={`${btn} text-[#b3261e]`} onClick={() => set("videos", form.videos.filter((_, j) => j !== i))}>ลบ</button>
+                          </div>
+                        </div>
+                        <div className="grid gap-3">
+                          <label className="text-xs font-medium text-[#3d5456]">
+                            คลิปเต็ม (หน้ารายละเอียด) *
+                            <input className={`${inputCls} mt-1`} placeholder="/site/works/xxx-full.mp4" value={v.src} onChange={(e) => setVideo(i, { src: e.target.value })} />
+                          </label>
+                          <label className="text-xs font-medium text-[#3d5456]">
+                            คลิปพรีวิวสั้น (แกลเลอรี) — ว่างไว้ = แกลเลอรีแสดงรูปปกอย่างเดียว ไม่ใช้คลิปเต็มแทน
+                            <input className={`${inputCls} mt-1`} placeholder="/site/works/xxx-preview.mp4" value={v.preview} onChange={(e) => setVideo(i, { preview: e.target.value })} />
+                          </label>
+                          <div>
+                            <p className="mb-1 text-xs font-medium text-[#3d5456]">รูปปกคลิป (poster)</p>
+                            <ImageInput id={`w-poster-${i}`} value={v.poster} def="" onChange={(x) => setVideo(i, { poster: x })} />
+                          </div>
+                          <div className="grid gap-3 md:grid-cols-2">
+                            <input aria-label={`คำอธิบายคลิป ${i + 1} (ไทย)`} className={inputCls} placeholder="คำอธิบายคลิป (ไทย)" value={v.caption} onChange={(e) => setVideo(i, { caption: e.target.value })} />
+                            <input aria-label={`คำอธิบายคลิป ${i + 1} (English)`} lang="en" className={inputCls} placeholder="Caption (English)" value={v.captionEn} onChange={(e) => setVideo(i, { captionEn: e.target.value })} />
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  {form.videos.length < 12 && (
+                    <button type="button" className={`${btn} mt-3 h-10 px-4 text-[#008080]`} onClick={() => set("videos", [...form.videos, { src: "", preview: "", poster: "", caption: "", captionEn: "" }])}>
+                      + เพิ่มคลิป
                     </button>
                   )}
                 </div>

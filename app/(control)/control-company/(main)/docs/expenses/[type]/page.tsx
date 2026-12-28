@@ -3,7 +3,7 @@ import { controlPerms } from "@/lib/control/session";
 import { connection } from "next/server";
 import { notFound } from "next/navigation";
 import DocTable from "@/components/control/docs/DocTable";
-import { listDocuments, supplierOptions, jobSelectOptions } from "@/lib/control/queries";
+import { listDocuments, supplierOptions, jobSelectOptions, docRefOptions } from "@/lib/control/queries";
 import { documentFields, docStatusOptions } from "@/lib/control/forms";
 import { saveDocument, setDocumentStatus, deleteDocument, duplicateDocument, createDocumentFrom } from "@/lib/control/actions/documents";
 import { DOC_FLOWS } from "@/lib/control/doc-flows";
@@ -22,7 +22,7 @@ async function PageContent({ params, searchParams }: { params: Promise<{ type: s
   const title = EXPENSES[type as keyof typeof EXPENSES];
   const kind = KIND[type];
   const isWht = kind === "WHT";
-  const [{ rows, total, page, pages, sum }, parties, jobs] = await Promise.all([listDocuments(kind, sp), supplierOptions(), jobSelectOptions()]);
+  const [{ rows, total, page, pages, sum }, parties, jobs, refOpts] = await Promise.all([listDocuments(kind, sp), supplierOptions(), jobSelectOptions(), docRefOptions(kind)]);
   return (
     <DocTable title={title} crumb="ค่าใช้จ่าย" kind={kind}
       partyLabel={isWht ? "ชื่อผู้ถูกหัก ณ ที่จ่าย / โปรเจ็ค" : "ชื่อผู้จำหน่าย / โปรเจ็ค"}
@@ -30,12 +30,13 @@ async function PageContent({ params, searchParams }: { params: Promise<{ type: s
       amountLabel={isWht ? "ภาษีที่หัก" : undefined} sumLabel={isWht ? "ภาษีที่หักรวม" : undefined}
       rows={rows} statuses={docStatusOptions(kind)}
       count={total} page={page} pages={pages} sum={sum} query={sp}
-      fields={documentFields("expenses", kind, parties, jobs)} save={saveDocument.bind(null, kind)}
+      fields={documentFields("expenses", kind, parties, jobs, refOpts)} save={saveDocument.bind(null, kind)}
       setStatus={setDocumentStatus} remove={deleteDocument} duplicate={duplicateDocument}
       can={{ create: can.create, edit: can.edit, delete: can.delete }}
       extraMenu={(r) => isWht
         ? [{ label: "พิมพ์หนังสือรับรอง 50 ทวิ", href: `/control-company/print/wht/${r.id}`, newTab: true }]
-        : [...(can.create && r.status !== "CANCELLED" && r.status !== "REJECTED" ? (DOC_FLOWS[kind] ?? []).map((f) => ({ label: f.label, run: createDocumentFrom.bind(null, r.id, f.kind), confirm: `${f.label}จาก ${r.no}?` })) : [])]} />
+        : [{ label: "พิมพ์เอกสาร", href: `/control-company/print/doc/${r.id}`, newTab: true },
+        ...(can.create && r.status !== "CANCELLED" && r.status !== "REJECTED" ? (DOC_FLOWS[kind] ?? []).map((f) => ({ label: f.label, run: createDocumentFrom.bind(null, r.id, f.kind), confirm: `${f.label}จาก ${r.no}?` })) : [])]} />
   );
 }
 

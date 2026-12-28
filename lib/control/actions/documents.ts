@@ -5,9 +5,10 @@ import type { ControlDb, DocKind, DocStatus } from "@/lib/control/db";
 import { prisma } from "@/lib/control/db";
 import { DOC_STATUS_BY_KIND, EXPENSE_CATEGORIES, PAYABLE_KINDS, PAY_CHANNELS, WHT_FORMS } from "@/lib/control/forms";
 import { DOC_FLOWS } from "@/lib/control/doc-flows";
+import { calcItems, MAX_DOC_LINES, REF_SOURCES, type DocItemsValue } from "@/lib/control/doc-calc";
 import { UserFacingError } from "@/lib/control/errors";
 import { audit } from "@/lib/audit";
-import { MAX_AMOUNT, VAT_RATES, WHT_RATES, ValidationError, dateOf, field, idOf, numberOf, oneOf, optDate, optId, optText } from "@/lib/control/validate";
+import { MAX_AMOUNT, WHT_RATES, ValidationError, dateOf, field, idOf, numberOf, oneOf, optDate, optId, optText } from "@/lib/control/validate";
 import { r2, fail, ok, prismaError } from "./util";
 
 const PREFIX: Record<DocKind, string> = {
@@ -15,13 +16,43 @@ const PREFIX: Record<DocKind, string> = {
   PURCHASE_ORDER: "PO", RECEIVING: "RI", EXPENSE: "EXP", WHT: "WT", PAYMENT_VOUCHER: "PV",
 };
 const SALES: DocKind[] = ["BILLING", "TAX_INVOICE", "RECEIPT", "CASH_SALE", "CREDIT_NOTE", "DEBIT_NOTE"];
-const BUY: DocKind[] = ["PURCHASE_ORDER", "RECEIVING"];
 const STATUSES: DocStatus[] = ["DRAFT", "PENDING", "AWAITING_APPROVAL", "APPROVED", "RECEIPT_ISSUED", "PAID", "RECEIVED", "ISSUED", "AWAITING_PAYMENT", "REJECTED", "CANCELLED"];
 const refresh = () => { revalidatePath("/control-company/docs", "layout"); revalidatePath("/control-company/overview"); revalidatePath("/control-company/jobs"); };
 
 const isKind = (k: unknown): k is DocKind => typeof k === "string" && Object.hasOwn(PREFIX, k);
 /** สถานะที่เลือกได้ในหมวดเอกสารนั้น (ตรงกับตัวเลือกบนหน้าจอ) */
 const statusesFor = (kind: DocKind) => (DOC_STATUS_BY_KIND[kind] ?? []).map((o) => o.value as DocStatus);
+
+/** รายการเอกสาร (JSON จาก DocItemsInput) → ตรวจทุกช่อง · ยอดเงินคำนวณใหม่ฝั่ง server เสมอ */
+function parseDocItems(raw: string | null | undefined, kind: DocKind): DocItemsValue {
+  let o: Record<string, unknown>;
+  try { o = JSON.parse(raw || "{}") as Record<string, unknown>; } catch { throw new ValidationError("รายการสินค้า / บริการไม่ถูกต้อง"); }
+  if (!o || typeof o !== "object") throw new ValidationError("รายการสินค้า / บริการไม่ถูกต้อง");
+  const mode = o.mode === "refs" && REF_SOURCES[kind] ? "refs" : "items";
+  const priceMode = oneOf(o.priceMode ?? "EXCL", ["EXCL", "INCL", "NONE"] as const, "รูปแบบราคา");
+  const discountType = oneOf(o.discountType ?? "AMOUNT", ["AMOUNT", "PERCENT"] as const, "หน่วยส่วนลด");
+  const discountValue = numberOf(o.discountValue ?? 0, "ส่วนลด", { min: 0, max: discountType === "PERCENT" ? 100 : MAX_AMOUNT });
+  const whtRate = Number(o.whtRate ?? 0);
+  const whtBase = o.whtBase == null || o.whtBase === "" ? null : numberOf(o.whtBase, "ฐานหัก ณ ที่จ่าย", { min: 0, max: MAX_AMOUNT });
+  const refIds = Array.isArray(o.refIds) ? [...new Set(o.refIds.map((x) => idOf(x, "เอกสารอ้างอิง")))] : [];
+  const linesIn = Array.isArray(o.lines) ? o.lines : [];
+  if (linesIn.length > MAX_DOC_LINES) throw new ValidationError(`รายการได้ไม่เกิน ${MAX_DOC_LINES} แถว`);
+  const lines = linesIn.map((x, i) => {
+    const l = (x && typeof x === "object" ? x : {}) as Record<string, unknown>;
+    const description = optText(l.description, `รายการ แถว ${i + 1} `, 500);
+    if (!description) throw new ValidationError(`กรุณากรอกชื่อรายการ แถว ${i + 1}`);
+    return {
+      description,
+      qty: numberOf(l.qty ?? 1, `จำนวน แถว ${i + 1}`, { min: 0, max: 1_000_000 }),
+      unit: optText(l.unit, `หน่วย แถว ${i + 1}`, 20) ?? "",
+      unitPrice: numberOf(l.unitPrice ?? 0, `ราคาต่อหน่วย แถว ${i + 1}`, { min: 0, max: MAX_AMOUNT }),
+    };
+  });
+  if (mode === "items" && !lines.length) throw new ValidationError("กรุณากรอกรายการอย่างน้อย 1 รายการ");
+  if (mode === "refs" && !refIds.length) throw new ValidationError("กรุณาเลือกเอกสารอ้างอิงอย่างน้อย 1 ใบ");
+  if (refIds.length > MAX_DOC_LINES) throw new ValidationError(`เลือกเอกสารได้ไม่เกิน ${MAX_DOC_LINES} ใบ`);
+  return { mode, priceMode, discountType, discountValue, whtRate, whtBase, lines, refIds };
+}
 
 type WhtLineIn = { incomeType: string; amount: number; rate: number; tax: number };
 /** รายการเงินได้ของเอกสารหัก ณ ที่จ่าย (JSON จากฟอร์ม) → ตรวจ + คำนวณภาษีใหม่ฝั่งเซิร์ฟเวอร์ */
@@ -66,12 +97,13 @@ const RECEIPT_LOCKED: DocStatus[] = ["RECEIPT_ISSUED", "PAID"];
 const RECEIPT_LOCK_MSG = "ใบกำกับภาษีนี้ออกใบเสร็จแล้ว — เปลี่ยนสถานะหรือเลขที่ไม่ได้ ต้องยกเลิกใบเสร็จรับเงินที่อ้างถึงใบนี้ก่อน (ตั้งสถานะใบเสร็จเป็น \"ยกเลิก\")";
 
 /** ใบเสร็จรับเงิน (ที่ยังไม่ยกเลิก) ที่อ้างถึงใบกำกับภาษีเลขนี้ — issueReceipt เก็บ refs = เลขใบกำกับภาษี */
-function liveReceiptCount(invoiceNumber: string, db: Pick<ControlDb, "document"> = prisma) {
+function liveReceiptCount(invoiceNumber: string, db: Pick<ControlDb, "document"> = prisma, excludeId?: string | null) {
   // ตรงทั้งคำ (refs = เลขที่ หรือเป็นหนึ่งในรายการที่คั่นด้วย " / ") — ไม่ใช้ contains เพราะ INV-1 จะไปตรงกับ INV-10
   return db.document.count({
     where: {
       kind: "RECEIPT",
       status: { not: "CANCELLED" },
+      ...(excludeId ? { id: { not: excludeId } } : {}),
       OR: [
         { refs: invoiceNumber },
         { refs: { startsWith: `${invoiceNumber} / ` } },
@@ -101,17 +133,15 @@ export async function saveDocument(kind: DocKind, fd: FormData) {
     if (!partyId) return fail(isSales ? "กรุณาเลือกลูกค้า" : "กรุณาเลือกผู้จำหน่าย / ผู้รับเงิน");
     // หัก ณ ที่จ่าย: ยอด = รวมจำนวนเงินที่จ่ายของทุกรายการ ไม่มี VAT
     const whtLines = kind === "WHT" ? parseWhtLines(field(fd, "whtLines")) : [];
-    const subtotalRaw = field(fd, "subtotal");
-    if (kind !== "WHT" && !subtotalRaw?.trim()) return fail("ยอดก่อน VAT ต้องเป็นตัวเลขไม่ติดลบ");
+    const itemsIn = kind === "WHT" ? null : parseDocItems(field(fd, "items"), kind);
     input = {
+      itemsIn,
       date,
       partyId,
       whtLines,
       whtForm: kind === "WHT" ? oneOf(field(fd, "whtForm")?.trim(), WHT_FORMS, "แบบ ภ.ง.ด.") : null,
-      whtRate: kind === "WHT" ? 0 : oneOf(Number(field(fd, "whtRate")?.trim() || "0"), WHT_RATES, "อัตราหัก ณ ที่จ่าย"),
+      whtRate: kind === "WHT" ? 0 : oneOf(itemsIn!.whtRate, WHT_RATES, "อัตราหัก ณ ที่จ่าย"),
       status: field(fd, "status")?.trim() ?? "",
-      subtotal: kind === "WHT" ? r2(whtLines.reduce((s, l) => s + l.amount, 0)) : r2(numberOf(subtotalRaw, "ยอดก่อน VAT", { max: MAX_AMOUNT })),
-      vatRate: kind === "WHT" ? 0 : oneOf(Number(field(fd, "vatRate")?.trim() || "7"), VAT_RATES, "อัตรา VAT"),
       dueDate: kind === "WHT" ? null : optDate(field(fd, "dueDate")?.trim(), "วันครบกำหนด"),
       number: optText(field(fd, "number"), "เลขที่เอกสาร", 40),
       category: optText(field(fd, "category"), "หมวดหมู่", 100),
@@ -125,7 +155,8 @@ export async function saveDocument(kind: DocKind, fd: FormData) {
   } catch (e) {
     return userError(e) ?? prismaError(e);
   }
-  const { date, partyId, subtotal, vatRate, category, refs, jobId, description, whtLines, whtForm, paidAmount, payChannel } = input;
+  const { date, partyId, category, jobId, description, whtLines, whtForm, paidAmount, payChannel, itemsIn } = input;
+  let { refs } = input;
   let { dueDate } = input;
   if (payChannel && !PAY_CHANNELS.some((c) => c.value === payChannel)) return fail("ช่องทางชำระไม่ถูกต้อง");
   const payable = PAYABLE_KINDS.includes(kind);
@@ -152,6 +183,39 @@ export async function saveDocument(kind: DocKind, fd: FormData) {
     ? await prisma.customer.findUnique({ where: { id: partyId }, select: { name: true } })
     : await prisma.supplier.findUnique({ where: { id: partyId }, select: { name: true } });
   if (!party) return fail("ไม่พบผู้ติดต่อที่เลือก");
+  // ยอดเงิน: WHT = รวมรายการเงินได้ · เลือกเอกสารอ้างอิง = รวมตามเอกสารต้นทาง · กรอกรายการ = คำนวณจากรายการ
+  let calc: { lines: { description: string; qty: number; unit: string | null; unitPrice: number; amount: number; refDocumentId: string | null }[]; gross: number; discount: number; subtotal: number; vat: number; whtAmount: number; whtBase: number | null };
+  if (kind === "WHT") {
+    const sub = r2(whtLines.reduce((s, l) => s + l.amount, 0));
+    calc = { lines: [], gross: sub, discount: 0, subtotal: sub, vat: 0, whtAmount: r2(whtLines.reduce((s, l) => s + l.tax, 0)), whtBase: null };
+  } else if (itemsIn!.mode === "refs") {
+    const src = await prisma.document.findMany({ where: { id: { in: itemsIn!.refIds } } });
+    if (src.length !== itemsIn!.refIds.length) return fail("ไม่พบเอกสารอ้างอิงบางรายการ อาจถูกลบไปแล้ว");
+    for (const d of src) {
+      if (!REF_SOURCES[kind]?.includes(d.kind)) return fail(`${d.number} อ้างอิงในเอกสารชนิดนี้ไม่ได้`);
+      if ((isSales ? d.customerId : d.supplierId) !== partyId) return fail(`${d.number} เป็นของคู่ค้ารายอื่น`);
+      if (d.status === "CANCELLED" || d.status === "REJECTED") return fail(`${d.number} ถูกยกเลิก / ไม่อนุมัติแล้ว`);
+      if (kind === "RECEIPT" && (await liveReceiptCount(d.number, prisma, id)) > 0) return fail(`ใบกำกับภาษี ${d.number} มีใบเสร็จรับเงินอยู่แล้ว`);
+    }
+    const ordered = itemsIn!.refIds.map((x) => src.find((d) => d.id === x)!);
+    const sum = (k: "subtotal" | "vat" | "whtAmount") => r2(ordered.reduce((s, d) => s + Number(d[k]), 0));
+    calc = {
+      lines: ordered.map((d) => ({ description: `${d.number} · ${d.date.toISOString().slice(0, 10)}`, qty: 1, unit: null, unitPrice: Number(d.subtotal), amount: Number(d.subtotal), refDocumentId: d.id })),
+      gross: sum("subtotal"), discount: 0, subtotal: sum("subtotal"), vat: sum("vat"), whtAmount: sum("whtAmount"), whtBase: null,
+    };
+    refs = [...new Set([...ordered.map((d) => d.number), ...(refs ? refs.split(" / ").filter((x) => !ordered.some((d) => d.number === x)) : [])])].join(" / ").slice(0, 500);
+  } else {
+    const c = calcItems(itemsIn!);
+    if (c.discount < 0 || c.discount > c.gross) return fail("ส่วนลดต้องไม่ติดลบและไม่เกินยอดรวมก่อนส่วนลด");
+    if (c.whtBase < 0 || c.whtBase > c.base) return fail("ฐานหัก ณ ที่จ่ายต้องอยู่ระหว่าง 0 ถึงฐานภาษี");
+    if (c.total > MAX_AMOUNT) return fail("ยอดรวมสูงเกินไป");
+    calc = {
+      lines: c.lines.map((l) => ({ description: l.description, qty: l.qty, unit: l.unit || null, unitPrice: l.unitPrice, amount: l.amount, refDocumentId: null })),
+      gross: c.gross, discount: c.discount, subtotal: c.base, vat: c.vat, whtAmount: c.wht, whtBase: itemsIn!.whtBase,
+    };
+  }
+  const { subtotal, vat } = calc;
+
   // ครบกำหนด: ว่าง = วันที่เอกสาร + Credit Term ของลูกค้า (ตามต้นแบบ)
   if (!dueDate && isSales && kind !== "RECEIPT" && kind !== "CASH_SALE") {
     const c = await prisma.customer.findUnique({ where: { id: partyId }, select: { creditDays: true } });
@@ -169,9 +233,7 @@ export async function saveDocument(kind: DocKind, fd: FormData) {
     if (isSales && job.customerId !== partyId) return fail("งาน / PO ที่เลือกเป็นของลูกค้ารายอื่น");
   }
 
-  const vat = r2((subtotal * vatRate) / 100);
-  // หัก ณ ที่จ่าย: เอกสาร WHT = รวมจากรายการเงินได้ · เอกสารอื่น = % ของยอดก่อน VAT
-  const whtAmount = kind === "WHT" ? r2(whtLines.reduce((s, l) => s + l.tax, 0)) : r2((subtotal * input.whtRate) / 100);
+  const whtAmount = calc.whtAmount;
   const rates = new Set(whtLines.map((l) => l.rate));
   const whtRate = kind === "WHT" ? (rates.size === 1 ? whtLines[0].rate : 0) : input.whtRate;
   const number = input.number ?? (id ? null : await nextNumber(kind, date));
@@ -181,6 +243,8 @@ export async function saveDocument(kind: DocKind, fd: FormData) {
     subtotal, vat, total: r2(subtotal + vat), note: description, whtRate, whtAmount, whtForm,
     paidAt: status === "PAID" ? paidAt : payable ? paidAt : null,
     paidAmount: payable ? paidAmount : null, payChannel: payable ? payChannel : null,
+    priceMode: itemsIn?.mode === "items" ? itemsIn.priceMode : "EXCL", discountType: itemsIn?.discountType ?? "AMOUNT",
+    discountValue: itemsIn?.mode === "items" ? itemsIn.discountValue : 0, discount: calc.discount, grossAmount: calc.gross, whtBase: calc.whtBase,
   };
   try {
     await prisma.$transaction(async (tx) => {
@@ -192,10 +256,13 @@ export async function saveDocument(kind: DocKind, fd: FormData) {
         await tx.whtLine.createMany({ data: whtLines.map((l, i) => ({ documentId: doc.id, lineNo: i + 1, ...l })) });
         return;
       }
-      // รายการเดียวจากช่อง "รายการ" (ใช้คำนวณยอดขายตามสินค้าในภาพรวม)
+      // รายการของเอกสาร (ใช้คำนวณยอดขายตามสินค้าในภาพรวม และพิมพ์เอกสาร)
       await tx.documentItem.deleteMany({ where: { documentId: doc.id } });
-      if (description) {
-        await tx.documentItem.create({ data: { documentId: doc.id, lineNo: 1, description: description.split("\n")[0].slice(0, 200), qty: 1, unitPrice: subtotal, amount: subtotal } });
+      if (calc.lines.length) await tx.documentItem.createMany({ data: calc.lines.map((l, i) => ({ documentId: doc.id, lineNo: i + 1, ...l })) });
+      // ใบเสร็จที่เลือกใบกำกับภาษี → ใบกำกับภาษีเป็น "เปิดใบเสร็จแล้ว"
+      if (kind === "RECEIPT" && status !== "CANCELLED") {
+        const invIds = calc.lines.map((l) => l.refDocumentId).filter((x): x is string => !!x);
+        if (invIds.length) await tx.document.updateMany({ where: { id: { in: invIds }, kind: "TAX_INVOICE", status: { notIn: ["CANCELLED", "PAID"] } }, data: { status: "RECEIPT_ISSUED" } });
       }
     });
   } catch (e) { return prismaError(e, `เลขที่เอกสาร ${number} มีอยู่แล้ว`); }
@@ -275,6 +342,7 @@ export async function createDocumentFrom(id: string, target: string) {
           kind, number: no, date, dueDate: src.dueDate, customerId: src.customerId, supplierId: src.supplierId, partyName: src.partyName,
           jobId: src.jobId, refs: src.number, note: src.note, category: kind === "EXPENSE" ? src.category : null,
           subtotal: src.subtotal, vat: src.vat, total: src.total, whtRate: src.whtRate, whtAmount: src.whtAmount,
+          priceMode: src.priceMode, discountType: src.discountType, discountValue: src.discountValue, discount: src.discount, grossAmount: src.grossAmount, whtBase: src.whtBase,
           status: statusesFor(kind)[0] ?? "PENDING", source: "COMPANY_CONTROL",
           // eslint-disable-next-line @typescript-eslint/no-unused-vars -- ตัด id / documentId ออกก่อนคัดลอกรายการ
           items: { create: src.items.map(({ id: _x, documentId: _d, ...it }) => it) },
@@ -328,6 +396,8 @@ export async function issueReceipt(id: string) {
         data: {
           kind: "RECEIPT", number: no, date, customerId: inv.customerId, partyName: inv.partyName, refs: inv.number, jobId: inv.jobId,
           subtotal: inv.subtotal, vat: inv.vat, total: inv.total, whtRate: inv.whtRate, whtAmount: inv.whtAmount, status: "PAID", paidAt: date,
+          grossAmount: inv.subtotal,
+          items: { create: [{ lineNo: 1, description: `${inv.number} · ${inv.date.toISOString().slice(0, 10)}`, qty: 1, unitPrice: inv.subtotal, amount: inv.subtotal, refDocumentId: inv.id }] },
         },
       });
       await tx.document.update({ where: { id }, data: { refs: [inv.refs, no].filter(Boolean).join(" / ") } });

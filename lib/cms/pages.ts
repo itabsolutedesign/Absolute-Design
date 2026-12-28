@@ -490,16 +490,23 @@ export const portfolioPage = {
       { max: 24 }
     ),
   }),
-  list: group("รายการผลงาน", {
-    control: text("ชื่อหมวด งานปรับปรุงระบบ", "งานปรับปรุงระบบ", "System Upgrades", { max: 60 }),
-    repair: text("ชื่อหมวด งานซ่อมอุปกรณ์", "งานซ่อมอุปกรณ์", "Component Repairs", { max: 60 }),
+  // ปุ่มหมวด 6 ปุ่มใต้แกลเลอรี (Demo V148) — key ใหม่ (cat*) เพื่อไม่ใช้ชื่อหมวดเดิมที่เคยบันทึกไว้ เช่น "Component Repairs"
+  list: group("รายการผลงาน (แกลเลอรี + ปุ่มหมวด)", {
+    catAll: text("ปุ่ม งานทั้งหมด", "งานทั้งหมด", "All Work", { max: 60 }),
+    catOnsite: text("ปุ่ม งานบริการหน้างาน", "งานบริการหน้างาน", "On-site Services", { max: 60 }),
+    catMechanical: text("ปุ่ม งานเครื่องกล", "งานเครื่องกล", "Mechanical Work", { max: 60 }),
+    catUpgrade: text("ปุ่ม งานปรับปรุงและอัปเกรด", "งานปรับปรุงและอัปเกรด", "Upgrades & Retrofits", { max: 60 }),
+    catRepair: text("ปุ่ม งานซ่อมอุปกรณ์", "งานซ่อมอุปกรณ์", "Equipment Repair", { max: 60 }),
+    catInspection: text("ปุ่ม งานตรวจเช็กและทดสอบ", "งานตรวจเช็กและทดสอบ", "Inspection and Testing", { max: 60 }),
+    catTraining: text("ชื่อหมวด งานอบรม (หน้ารายละเอียด — ไม่มีปุ่มกรอง)", "งานอบรม", "Training", { max: 60 }),
     chooseCategory: text("คำอธิบายกลุ่มปุ่มหมวด", "เลือกหมวดผลงาน", "Choose work category", { max: 60 }),
-    count: text("ข้อความจำนวน ({n} = จำนวน, {page} / {pages} = หน้า)", "{n} รายการ · หน้า {page} / {pages}", "{n} entries · Page {page} / {pages}", { max: 80 }),
-    viewDetails: text("ลิงก์ในการ์ด", "ดูรายละเอียดงาน →", "View Work Details →", { max: 60 }),
+    galleryLabel: text("คำอธิบายแกลเลอรี (โปรแกรมอ่านหน้าจอ)", "ผลงานแนะนำ", "Featured projects", { max: 60 }),
+    viewWork: text("คำอธิบายลิงก์รูป (ต่อด้วยชื่องาน)", "ดูผลงาน", "View project:", { max: 40 }),
     empty: text("เมื่อไม่มีผลงาน", "ยังไม่มีผลงานในหมวดนี้", "No work in this category yet"),
-    previous: text("ปุ่มก่อนหน้า", "ก่อนหน้า", "Previous", { max: 30 }),
-    next: text("ปุ่มถัดไป", "ถัดไป", "Next", { max: 30 }),
-    pagination: text("คำอธิบายตัวเลือกหน้า", "เลือกหน้าผลงาน", "Work pagination", { max: 60 }),
+    previous: text("ปุ่ม < (โปรแกรมอ่านหน้าจอ)", "ผลงานก่อนหน้า", "Previous projects", { max: 40 }),
+    next: text("ปุ่ม > (โปรแกรมอ่านหน้าจอ)", "ผลงานถัดไป", "Next projects", { max: 40 }),
+    pauseVideos: text("ปุ่มหยุดคลิปอัตโนมัติ", "หยุดคลิปอัตโนมัติ", "Pause automatic playback", { max: 60 }),
+    playVideos: text("ปุ่มเล่นคลิปอัตโนมัติ", "เล่นคลิปอัตโนมัติ", "Play videos automatically", { max: 60 }),
   }),
   detail: group("หน้ารายละเอียดผลงาน", {
     back: text("ลิงก์กลับ", "← กลับไปดูผลงานทั้งหมด", "← Back to All Work", { max: 80 }),

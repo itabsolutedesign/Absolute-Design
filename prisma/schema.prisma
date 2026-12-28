@@ -394,9 +394,14 @@ model AdminAuditLog {
   @@map("admin_audit_logs")
 }
 
+// หมวดผลงาน (ปุ่มกรองหน้าเว็บ: งานทั้งหมด + 5 หมวด) — "งานทั้งหมด" เป็นตัวกรอง ไม่ใช่หมวดที่บันทึก
 enum WorkCategory {
-  control // งานปรับปรุงระบบ
+  onsite // งานบริการหน้างาน
+  mechanical // งานเครื่องกล
+  upgrade // งานปรับปรุงและอัปเกรด (เดิม control: งานปรับปรุงระบบ — รวมงาน Improvement)
   repair // งานซ่อมอุปกรณ์
+  inspection // งานตรวจเช็กและทดสอบ
+  training // งานอบรม — แสดงเฉพาะใน "งานทั้งหมด" ไม่มีปุ่มหมวดแยก
 }
 
 // ผลงาน (หน้า /[lang]/portfolio)
@@ -416,6 +421,7 @@ model Work {
   beforeUrl     String       @default("") // มีทั้งก่อนและหลัง = แสดงแถบเลื่อนเทียบภาพ
   afterUrl      String       @default("")
   photos        Json         @default("[]") // [{ "src": "...", "caption": "...", "captionEn": "..." }]
+  videos        Json         @default("[]") // [{ "src": คลิปเต็ม, "preview": คลิปสั้นสำหรับแกลเลอรี, "poster": รูปปกคลิป, "caption", "captionEn" }]
   isPublished   Boolean      @default(true)
   sortOrder     Int          @default(0) // น้อย = แสดงก่อน
   createdAt     DateTime     @default(now())
@@ -887,6 +893,13 @@ model CcDocument {
   whtRate    Decimal        @default(0) @db.Decimal(5, 2)
   whtAmount  Decimal        @default(0) @db.Decimal(14, 2) // ภาษีที่หัก
   whtForm    String? // แบบ ภ.ง.ด. ของเอกสารหัก ณ ที่จ่าย เช่น "ภ.ง.ด.3", "ภ.ง.ด.53"
+  // หลายรายการ (ตามต้นแบบ): EXCL = ราคาไม่รวม VAT · INCL = ราคารวม VAT · NONE = ไม่มี VAT
+  priceMode     String  @default("EXCL")
+  discountType  String  @default("AMOUNT") // AMOUNT | PERCENT
+  discountValue Decimal @default(0) @db.Decimal(14, 2)
+  discount      Decimal @default(0) @db.Decimal(14, 2) // ส่วนลดเป็นบาท
+  grossAmount   Decimal @default(0) @db.Decimal(14, 2) // รวมก่อนส่วนลด
+  whtBase       Decimal? @db.Decimal(14, 2) // ฐานหัก ณ ที่จ่าย (ว่าง = ฐานภาษีทั้งหมด)
   createdAt  DateTime       @default(now())
   updatedAt  DateTime       @updatedAt
   items      CcDocumentItem[]
@@ -906,10 +919,13 @@ model CcDocumentItem {
   qty         Decimal  @db.Decimal(14, 2)
   unitPrice   Decimal  @db.Decimal(14, 2)
   amount      Decimal  @db.Decimal(14, 2)
+  unit        String?
+  refDocumentId String? // อ้างอิงเอกสาร (ใบวางบิล / ใบเสร็จ / ใบสำคัญจ่าย ที่เลือกจากเอกสารที่บันทึกไว้)
   productId   String?
   product     CcProduct? @relation(fields: [productId], references: [id])
 
   @@index([documentId])
+  @@index([refDocumentId])
   @@map("cc_document_items")
 }
 

@@ -11,6 +11,7 @@ import { getWork, workSlugs } from "@/lib/site/works";
 import { cleanSlug, workExists } from "@/lib/site/slug-guard";
 import BackToWorks from "@/components/site/BackToWorks";
 import CaseMedia from "@/components/site/CaseMedia";
+import { workCategoryLabel } from "@/lib/site/work-categories";
 import SiteMain from "@/components/site/SiteMain";
 
 // รายละเอียดผลงาน: ข้อมูลผลงานจัดการที่หลังบ้าน > เว็บไซต์ > รายการผลงาน
@@ -64,12 +65,12 @@ async function WorkPageContent({ params }: { params: Props["params"] }) {
   }
   if (!work) notFound();
   const t = page.detail;
-  const category = page.list[work.category];
+  const category = workCategoryLabel(page.list, work.category);
   const titleLines = lines(work.title);
   const name = titleLines.join(" ");
   const base = href(lang, "portfolio");
 
-  // ถ้าไม่ได้ใส่รูปเพิ่มเติม ใช้รูปก่อน/หลัง หรือรูปปก เป็นรูปให้เลือก
+  // ถ้าไม่ได้ใส่รูปเพิ่มเติม ใช้รูปก่อน/หลัง หรือรูปปก เป็นรูปให้เลือก (งานที่มีคลิปไม่ต้องใช้รูปปกซ้ำ)
   const photos = work.photos.length
     ? work.photos
     : work.beforeUrl && work.afterUrl
@@ -77,7 +78,7 @@ async function WorkPageContent({ params }: { params: Props["params"] }) {
           { src: work.beforeUrl, caption: t.before },
           { src: work.afterUrl, caption: t.after },
         ]
-      : work.coverUrl
+      : work.coverUrl && !work.videos.length
         ? [{ src: work.coverUrl, caption: "" }]
         : [];
 
@@ -88,9 +89,6 @@ async function WorkPageContent({ params }: { params: Props["params"] }) {
           <BackToWorks base={base} className="back-link">
             {t.back}
           </BackToWorks>
-          <p className="category-label" {...c}>
-            {category}
-          </p>
           <h1 {...c}>
             {titleLines.length > 1
               ? titleLines.map((line, i) => (
@@ -104,14 +102,16 @@ async function WorkPageContent({ params }: { params: Props["params"] }) {
       </section>
       <section className="case-body" {...c}>
         <div className="case-container" {...c}>
-          <CaseMedia title={name} beforeUrl={work.beforeUrl} afterUrl={work.afterUrl} photos={photos} t={t} />
+          <CaseMedia title={name} beforeUrl={work.beforeUrl} afterUrl={work.afterUrl} photos={photos} videos={work.videos} t={t} />
           <div className="case-columns" {...c}>
             <div className="case-story" {...c}>
-              <h2 {...c}>{t.details}</h2>
               {work.description && (
-                <p className="case-description" {...c}>
-                  {work.description}
-                </p>
+                <>
+                  <h2 {...c}>{t.details}</h2>
+                  <p className="case-description" {...c}>
+                    {work.description}
+                  </p>
+                </>
               )}
               {work.outcome && (
                 <div className="case-outcome" {...c}>

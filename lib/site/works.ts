@@ -16,6 +16,7 @@ export type PublicWork = {
   beforeUrl: string;
   afterUrl: string;
   photos: { src: string; caption: string }[];
+  videos: { src: string; preview: string; poster: string; caption: string }[];
 };
 
 async function load() {
@@ -46,6 +47,7 @@ export async function listWorks(locale: Locale, fresh = false): Promise<PublicWo
     beforeUrl: w.beforeUrl,
     afterUrl: w.afterUrl,
     photos: w.photos.map((p) => ({ src: p.src, caption: pick(p.caption, p.captionEn, locale) })),
+    videos: w.videos.map((v) => ({ src: v.src, preview: v.preview, poster: v.poster, caption: pick(v.caption, v.captionEn, locale) })),
   }));
 }
 
